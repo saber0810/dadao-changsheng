@@ -103,6 +103,21 @@ export function GameUI(props: GameUIProps) {
       </>}
     </div>
   );
+  const restoreDialog = showPaste ? (
+    <div className="restore-overlay" role="presentation">
+      <section className="restore-dialog" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+        <button type="button" className="restore-close" onClick={() => setShowPaste(false)} aria-label="關閉還原視窗"><X size={18} /></button>
+        <span className="g-kicker">典藏 · 備份還原</span>
+        <h2 id="restore-title">還原修行進度</h2>
+        <p>請貼上先前複製保存的完整 JSON 備份文字。匯入成功後，現有進度會由備份內容取代。</p>
+        <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={8} placeholder="在此長按並貼上備份 JSON 文字" data-testid="textarea-paste-import" />
+        <div className="restore-actions">
+          <button type="button" onClick={() => setShowPaste(false)}>取消</button>
+          <button type="button" disabled={!pasteText.trim()} onClick={() => { onImportFile(pasteText); setPasteText(""); setShowPaste(false); }} data-testid="button-paste-import">確認還原備份</button>
+        </div>
+      </section>
+    </div>
+  ) : null;
   const backupDialog = backupText ? (
     <div className="backup-dialog" role="dialog" aria-label="備份文字" data-testid="dialog-backup-text">
       <b>複製備份文字保存</b>
@@ -261,7 +276,7 @@ export function GameUI(props: GameUIProps) {
       <p className="g-prose">進度會自動儲存在此瀏覽器，不需登入。你也可以匯出備份檔或從備份還原；備份檔請妥善保管。</p>
       <div className="backup-actions"><div className="backup-symbol"><Download size={19} /></div><div className="backup-copy"><b>匯出修行備份</b><span>下載目前的角色與修行記錄</span></div><ActionButton kind="quiet" onClick={onExport} data-testid="button-export"><Download size={15} /> 匯出</ActionButton></div>
       <div className="backup-actions"><div className="backup-symbol"><Upload size={19} /></div><div className="backup-copy"><b>匯入備份檔</b><span>從既有備份還原修行記錄</span></div><ActionButton kind="quiet" onClick={() => fileRef.current?.click()} data-testid="button-import"><Upload size={15} /> 選擇檔案</ActionButton><input ref={fileRef} type="file" accept=".json,application/json" className="g-hidden-file" onChange={handleImport} data-testid="input-import-file" /></div>
-      {pasteImport}<div className="caution-note"><LockKeyhole size={15} /><p><b>關於清除記錄</b><br />此版本不提供遊戲內清除按鈕。若需重新開始，請先匯出備份，再依瀏覽器儲存空間設定管理本機記錄；清除後可能無法復原。</p></div>
+      <div className="caution-note"><LockKeyhole size={15} /><p><b>關於清除記錄</b><br />此版本不提供遊戲內清除按鈕。若需重新開始，請先匯出備份，再依瀏覽器儲存空間設定管理本機記錄；清除後可能無法復原。</p></div>
     </Panel>
     <Panel title="道途一覽" eyebrow="修行者"><div className="g-stats"><Stat label="道號" value={state.name} icon={<UserRound size={15} />} /><Stat label="修行之道" value={state.path} icon={<BookOpen size={15} />} /><Stat label="靈根" value={state.spiritRoot} icon={<Sparkles size={15} />} /><Stat label="所在境界" value={`${realmName(state.realmIndex)}境`} icon={<Mountain size={15} />} /></div></Panel>
     <div className="settings-version">大道長生 <span>·</span> 初版修行記錄 <span>·</span> 本機典藏</div>
@@ -283,8 +298,9 @@ export function GameUI(props: GameUIProps) {
         <nav className="g-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }, i) => <button className={`g-nav-item ${view === id ? "current" : ""}`} key={id} onClick={() => onNavigate(id)} data-testid={`nav-${id}`}><span className="nav-index">{String(i + 1).padStart(2, "0")}</span><Icon size={17} /><span>{label}</span>{view === id && <ChevronRight size={14} className="nav-chevron" />}</button>)}</nav>
         <div className="sidebar-footer"><div className="footer-cloud">雲深處</div><span>心有所向，長生可期</span></div>
       </aside>
-      <div className="g-content">{breakthroughSuccess && <div className="breakthrough-success" role="status" data-testid="status-breakthrough"><Sparkles size={16} />突破成功，已臻 {realmName(state.realmIndex)}！</div>}<div className="g-mobile-heading"><span className="g-kicker">{currentView.label} · 山河修行錄</span><button onClick={onExport} data-testid="button-mobile-save"><Download size={15} />備份</button></div>{content[view] ? content[view]() : renderCultivation()}</div>{backupDialog}
+      <div className="g-content">{breakthroughSuccess && <div className="breakthrough-success" role="status" data-testid="status-breakthrough"><Sparkles size={16} />突破成功，已臻 {realmName(state.realmIndex)}！</div>}<div className="g-mobile-heading"><span className="g-kicker">{currentView.label} · 山河修行錄</span><div className="g-mobile-actions"><button onClick={() => setShowPaste(true)} data-testid="button-mobile-restore"><Upload size={14} />還原</button><button onClick={onExport} data-testid="button-mobile-save"><Download size={14} />備份</button></div></div>{content[view] ? content[view]() : renderCultivation()}</div>{backupDialog}
     </div>
+    {restoreDialog}
     <nav className="g-mobile-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={view === id ? "current" : ""} data-testid={`mobile-nav-${id}`}><Icon size={18} /><span>{label}</span></button>)}</nav>
      {offlineSummary && <div className="offline-overlay" role="presentation"><section className="offline-dialog" role="dialog" aria-modal="true" aria-labelledby="offline-title"><button className="offline-close" onClick={onDismissOffline} aria-label="關閉離線摘要" data-testid="button-dismiss-offline"><X size={18} /></button><div className="offline-icon"><CloudMoon size={23} /></div><span className="g-kicker">山中歲月 · 離線所得</span><h2 id="offline-title">你歸來了</h2><p>離開期間，修行仍在靜靜流轉。</p><div className="offline-time"><Clock3 size={15} />離開了 {formatDuration(offlineSummary.seconds)}</div><div className="offline-rewards"><div><span>修為增長</span><b>+{offlineSummary.cultivation.toLocaleString()}</b></div><div><span>靈石所得</span><b>+{offlineSummary.stones.toLocaleString()}</b></div></div><small className="offline-cap-note">離線修行最多計算 8 小時，只累積吐納修為，不含戰鬥與靈石。</small><ActionButton onClick={onDismissOffline} data-testid="button-claim-offline">收下機緣 <ChevronRight size={16} /></ActionButton></section></div>}
   </main>;
