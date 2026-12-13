@@ -389,9 +389,20 @@ function tickSecond(state: GameState, now: number): void {
   }
 }
 
+export const MAX_REALM_INDEX = 25;
+export const OFFLINE_CAP_SECONDS = 8 * 60 * 60;
+/** Clock skew tolerated before a backwards clock is treated as an anomaly. */
+export const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 export function advanceGame(state: GameState, elapsedMs: number, now = Date.now()): GameState {
   const next = structuredClone(state);
-  const elapsed = Math.min(8 * 60 * 60, Math.max(0, elapsedMs / 1000));
+  // Monotonic watermark: lastSeenAt never moves backwards, so setting the
+  // system clock back and forward again cannot re-settle the same period.
+  if (now < state.lastSeenAt - CLOCK_SKEW_MS) {
+    next.clockAnomalyCount = (next.clockAnomalyCount ?? 0) + 1;
+    return next;
+  }
+  const elapsed = Math.min(OFFLINE_CAP_SECONDS, Math.max(0, elapsedMs / 1000));
   const wholeSeconds = Math.floor(elapsed);
   for (let second = 0; second < wholeSeconds; second += 1) {
     tickSecond(next, now - (wholeSeconds - second - 1) * 1000);
@@ -400,7 +411,7 @@ export function advanceGame(state: GameState, elapsedMs: number, now = Date.now(
   if (fraction > 0 && next.training) {
     next.cultivation += getTrainingRate(next) * fraction;
   }
-  next.lastSeenAt = now;
+  next.lastSeenAt = Math.max(state.lastSeenAt, now);
   return next;
 }
 
@@ -412,6 +423,10 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
       addLog(next, next.training ? "重新進入吐納狀態。" : "暫停吐納，稍作休息。", "cultivation", now);
       break;
     case "breakthrough": {
+      if (next.realmIndex >= MAX_REALM_INDEX) {
+        addLog(next, "已臻飛昇之境，前路待新篇章開啟。", "system", now);
+        break;
+      }
       const requirement = getBreakthroughRequirement(next.realmIndex);
       if (next.cultivation < requirement.cultivation || next.stones < requirement.stones) {
         addLog(next, "靈力或靈石尚未達到突破條件。", "system", now);
@@ -552,128 +567,270 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
   return next;
 }
 
+/**
+ * Settle offline cultivation.
+ *
+ * Anti-abuse design (local single-player save — this raises the bar, it
+ * cannot make cheating impossible; a player who edits their own JSON can
+ * still grant themselves anything within the validated caps):
+ * - Settlement is anchored to a monotonic watermark
+ *   (max(lastSeenAt, lastOfflineClaimAt)) that never moves backwards, so
+ *   winding the clock back and forward cannot re-claim the same period.
+ * - A clock reading earlier than the watermark (beyond a small skew
+ *   allowance) grants nothing and is counted as an anomaly; the watermark
+ *   is kept, so a later honest reading resumes from where it left off.
+ * - Rewards are capped at 8 hours however far the clock jumps.
+ * - Short absences (<60s) are no longer discarded: cultivation accrues
+ *   proportionally, only the summary popup is suppressed.
+ */
 export function grantOfflineRewards(state: GameState, now = Date.now()): {
   state: GameState;
   summary: { seconds: number; cultivation: number; stones: number } | null;
 } {
-  const elapsed = Math.min(8 * 60 * 60, Math.max(0, (now - state.lastSeenAt) / 1000));
-  const seconds = Math.floor(elapsed);
-  if (seconds < 60 || !state.training) {
-    return { state: { ...state, lastSeenAt: now }, summary: null };
+  const anchor = Math.max(state.lastSeenAt, state.lastOfflineClaimAt ?? 0);
+  if (now < anchor - CLOCK_SKEW_MS) {
+    const next = structuredClone(state);
+    next.clockAnomalyCount = (next.clockAnomalyCount ?? 0) + 1;
+    addLog(next, "偵測到系統時間異常，離線收益暫停結算，進度未受影響。", "system", anchor);
+    return { state: next, summary: null };
   }
-  const cultivation = Math.floor(getTrainingRate(state) * seconds);
+  const elapsedSeconds = Math.max(0, (now - anchor) / 1000);
+  const seconds = Math.min(OFFLINE_CAP_SECONDS, Math.floor(elapsedSeconds));
   const next = structuredClone(state);
+  next.lastSeenAt = Math.max(anchor, now);
+  next.lastOfflineClaimAt = Math.max(anchor, now);
+  if (seconds < 1 || !state.training) {
+    return { state: next, summary: null };
+  }
+  const cultivation = getTrainingRate(state) * seconds;
   next.cultivation += cultivation;
-  next.lastSeenAt = now;
-  addLog(next, `閉關 ${Math.floor(seconds / 60)} 分鐘，離線獲得 ${cultivation} 點修為。`, "cultivation", now);
+  if (seconds < 60) {
+    return { state: next, summary: null };
+  }
+  addLog(
+    next,
+    `閉關 ${Math.floor(seconds / 60)} 分鐘，離線獲得 ${Math.floor(cultivation)} 點修為。`,
+    "cultivation",
+    now,
+  );
   return {
     state: next,
-    summary: { seconds, cultivation, stones: 0 },
+    summary: { seconds, cultivation: Math.floor(cultivation), stones: 0 },
   };
 }
 
-export function isValidSave(value: unknown): value is GameState {
-  if (!value || typeof value !== "object") return false;
-  const data = value as GameState;
-  const finite = (number: unknown) => typeof number === "number" && Number.isFinite(number);
-  const itemKinds = ["weapon", "armor", "accessory", "pill", "material"];
-  const rarities = ["凡品", "良品", "珍品", "靈品"];
-  return (
-    data.version === 1 &&
-    typeof data.name === "string" &&
-    ["劍修", "法修", "體修"].includes(data.path) &&
-    typeof data.spiritRoot === "string" &&
-    finite(data.lastSeenAt) &&
-    finite(data.createdAt) &&
-    finite(data.realmIndex) &&
-    data.realmIndex >= 0 &&
-    finite(data.cultivation) &&
-    data.cultivation >= 0 &&
-    finite(data.stones) &&
-    data.stones >= 0 &&
-    finite(data.stage) &&
-    data.stage >= 0 &&
-    finite(data.hp) &&
-    finite(data.maxHp) &&
-    finite(data.attack) &&
-    finite(data.defense) &&
-    typeof data.training === "boolean" &&
-    typeof data.autoBattle === "boolean" &&
-    (data.battle === null ||
-      (typeof data.battle === "object" &&
-        typeof data.battle.name === "string" &&
-        typeof data.battle.title === "string" &&
-        finite(data.battle.hp) &&
-        finite(data.battle.maxHp) &&
-        finite(data.battle.attack) &&
-        finite(data.battle.defense) &&
-        typeof data.battle.isBoss === "boolean")) &&
-    finite(data.battleClock) &&
-    finite(data.nextBattleIn) &&
-    Array.isArray(data.inventory) &&
-    data.inventory.every(
-      (item) =>
-        typeof item?.id === "string" &&
-        typeof item.name === "string" &&
-        itemKinds.includes(item.kind) &&
-        rarities.includes(item.rarity) &&
-        typeof item.description === "string" &&
-        finite(item.quantity) &&
-        item.quantity >= 0 &&
-        (item.attack === undefined || finite(item.attack)) &&
-        (item.defense === undefined || finite(item.defense)) &&
-        (item.maxHp === undefined || finite(item.maxHp)),
-    ) &&
-    Array.isArray(data.skills) &&
-    data.skills.every(
-      (skill) =>
-        typeof skill?.id === "string" &&
-        typeof skill.name === "string" &&
-        typeof skill.description === "string" &&
-        finite(skill.cooldown) &&
-        finite(skill.cooldownRemaining) &&
-        finite(skill.multiplier),
-    ) &&
-    Array.isArray(data.log) &&
-    data.log.every(
-      (entry) =>
-        typeof entry?.id === "string" &&
-        finite(entry.time) &&
-        typeof entry.text === "string" &&
-        ["system", "battle", "loot", "adventure", "cultivation"].includes(entry.kind),
-    ) &&
-    data.companion !== null &&
-    typeof data.companion === "object" &&
-    typeof data.companion.name === "string" &&
-    finite(data.companion.affection) &&
-    finite(data.companion.level) &&
-    finite(data.companion.lastInteractionAt) &&
-    data.adventure !== null &&
-    typeof data.adventure === "object" &&
-    typeof data.adventure.lastEvent === "string" &&
-    typeof data.adventure.lastResult === "string" &&
-    finite(data.adventure.cooldownUntil)
-  );
+/**
+ * Save validation limits. Caps are generous multiples of anything reachable
+ * through normal play (breakthrough costs top out in the low tens of
+ * thousands; the strongest gear in the game adds 24 maxHp), so legitimate
+ * saves pass while hand-edited god-mode values are rejected.
+ */
+export const SAVE_LIMITS = {
+  maxRealmIndex: MAX_REALM_INDEX,
+  maxCultivation: 10_000_000,
+  maxStones: 10_000_000,
+  maxStage: 10_000,
+  maxItemStat: 1_000,
+  maxQuantity: 9_999,
+  maxInventory: 500,
+  maxSkills: 10,
+  maxSkillMultiplier: 10,
+  maxSkillCooldown: 120,
+  maxEnemyStat: 10_000_000,
+  maxLogEntries: 500,
+  maxNameLength: 64,
+  maxTextLength: 500,
+} as const;
+
+export interface SaveValidation {
+  ok: boolean;
+  errors: string[];
+  /** Present only when ok: a normalized copy (derived stats recomputed). */
+  state?: GameState;
 }
 
-export function deserializeSave(contents: string): GameState {
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isFiniteNumber = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+const isIntIn = (v: unknown, min: number, max: number): v is number =>
+  isFiniteNumber(v) && Number.isInteger(v) && v >= min && v <= max;
+const isNumIn = (v: unknown, min: number, max: number): v is number =>
+  isFiniteNumber(v) && v >= min && v <= max;
+const isStringIn = (v: unknown, max: number): v is string =>
+  typeof v === "string" && v.length <= max;
+
+/**
+ * Validate an untrusted save (imported JSON / localStorage) and return a
+ * normalized copy. Derived stats (maxHp/attack/defense, companion level)
+ * are recomputed from path + realm + equipped gear rather than trusted,
+ * which both repairs old saves and removes a whole class of edits.
+ * Anything structurally wrong or out of bounds is rejected with reasons;
+ * callers must not overwrite the current save when ok is false.
+ */
+export function validateSave(value: unknown, now = Date.now()): SaveValidation {
+  const errors: string[] = [];
+  const fail = (msg: string) => errors.push(msg);
+  if (!isRecord(value)) return { ok: false, errors: ["存檔不是物件"] };
+  const d = value;
+  const L = SAVE_LIMITS;
+
+  if (d.version !== 1) fail("存檔版本不支援");
+  if (!isStringIn(d.name, L.maxNameLength) || d.name.trim().length === 0) fail("角色名稱不合法");
+  if (!["劍修", "法修", "體修"].includes(d.path as string)) fail("修行流派不合法");
+  if (!ROOTS.some((r) => r.name === d.spiritRoot)) fail("靈根不合法");
+  if (!isIntIn(d.realmIndex, 0, L.maxRealmIndex)) fail("境界超出合理範圍");
+  if (!isNumIn(d.cultivation, 0, L.maxCultivation)) fail("修為超出合理範圍");
+  if (!isIntIn(d.stones, 0, L.maxStones)) fail("靈石超出合理範圍");
+  if (!isIntIn(d.stage, 0, L.maxStage)) fail("歷練階數超出合理範圍");
+  if (!isNumIn(d.hp, 0, L.maxEnemyStat)) fail("氣血不合法");
+  if (!isNumIn(d.maxHp, 1, L.maxEnemyStat)) fail("最大氣血不合法");
+  if (isFiniteNumber(d.hp) && isFiniteNumber(d.maxHp) && d.hp > d.maxHp) fail("氣血高於最大值");
+  if (!isNumIn(d.attack, 0, L.maxEnemyStat)) fail("攻擊不合法");
+  if (!isNumIn(d.defense, 0, L.maxEnemyStat)) fail("防禦不合法");
+  if (typeof d.training !== "boolean" || typeof d.autoBattle !== "boolean") fail("狀態旗標不合法");
+  if (!isIntIn(d.battleClock, 0, 86_400)) fail("戰鬥計時不合法");
+  if (!isIntIn(d.nextBattleIn, 0, 86_400)) fail("戰鬥間隔不合法");
+
+  // Timestamps: must be plausible; a lastSeenAt far in the future would
+  // otherwise bank offline time. Small skew is tolerated and clamped by
+  // the monotonic watermark in grantOfflineRewards/advanceGame.
+  if (!isFiniteNumber(d.createdAt) || d.createdAt < 0 || d.createdAt > now + CLOCK_SKEW_MS)
+    fail("建立時間不合法");
+  if (!isFiniteNumber(d.lastSeenAt) || d.lastSeenAt < 0 || d.lastSeenAt > now + 24 * 60 * 60 * 1000)
+    fail("最後遊玩時間不合法");
+  if (d.lastOfflineClaimAt !== undefined &&
+      (!isFiniteNumber(d.lastOfflineClaimAt) || d.lastOfflineClaimAt < 0 ||
+       d.lastOfflineClaimAt > now + 24 * 60 * 60 * 1000))
+    fail("離線結算時間不合法");
+  if (d.clockAnomalyCount !== undefined && !isIntIn(d.clockAnomalyCount, 0, 1_000_000))
+    fail("時間異常紀錄不合法");
+
+  if (d.battle !== null) {
+    if (!isRecord(d.battle)) fail("戰鬥狀態不合法");
+    else {
+      const b = d.battle;
+      if (!isStringIn(b.name, 100) || !isStringIn(b.title, 100)) fail("妖獸名稱不合法");
+      if (!isNumIn(b.maxHp, 1, L.maxEnemyStat)) fail("妖獸最大氣血不合法");
+      if (!isNumIn(b.hp, 0, L.maxEnemyStat)) fail("妖獸氣血不合法");
+      if (isFiniteNumber(b.hp) && isFiniteNumber(b.maxHp) && b.hp > b.maxHp)
+        fail("妖獸氣血高於最大值");
+      if (!isNumIn(b.attack, 0, L.maxEnemyStat)) fail("妖獸攻擊不合法");
+      if (!isNumIn(b.defense, 0, L.maxEnemyStat)) fail("妖獸防禦不合法");
+      if (typeof b.isBoss !== "boolean") fail("妖王旗標不合法");
+    }
+  }
+
+  if (!Array.isArray(d.inventory) || d.inventory.length > L.maxInventory) {
+    fail("行囊不合法或數量過多");
+  } else {
+    const ids = new Set<string>();
+    const equippedByKind = new Map<string, number>();
+    for (const item of d.inventory) {
+      if (!isRecord(item)) { fail("物品格式不合法"); break; }
+      if (!isStringIn(item.id, 100) || item.id.length === 0) fail("物品 id 不合法");
+      else if (ids.has(item.id)) fail("物品 id 重複");
+      else ids.add(item.id);
+      if (!isStringIn(item.name, 100) || !isStringIn(item.description, L.maxTextLength))
+        fail("物品名稱或描述不合法");
+      if (!["weapon", "armor", "accessory", "pill", "material"].includes(item.kind as string))
+        fail("物品種類不合法");
+      if (!["凡品", "良品", "珍品", "靈品"].includes(item.rarity as string))
+        fail("物品品階不合法");
+      if (!isIntIn(item.quantity, 0, L.maxQuantity)) fail("物品數量超出合理範圍");
+      for (const stat of ["attack", "defense", "maxHp"] as const) {
+        if (item[stat] !== undefined && !isNumIn(item[stat], 0, L.maxItemStat))
+          fail(`物品屬性 ${stat} 超出合理範圍`);
+      }
+      if (item.equipped !== undefined && typeof item.equipped !== "boolean")
+        fail("裝備狀態不合法");
+      if (item.equipped === true) {
+        if (!["weapon", "armor", "accessory"].includes(item.kind as string))
+          fail("不可裝備的物品被標記為已裝備");
+        const count = (equippedByKind.get(item.kind as string) ?? 0) + 1;
+        equippedByKind.set(item.kind as string, count);
+        if (count > 1) fail("同種類裝備同時裝備多件，狀態不一致");
+      }
+    }
+  }
+
+  if (!Array.isArray(d.skills) || d.skills.length === 0 || d.skills.length > L.maxSkills) {
+    fail("技能清單不合法");
+  } else {
+    for (const skill of d.skills) {
+      if (!isRecord(skill)) { fail("技能格式不合法"); break; }
+      if (!isStringIn(skill.id, 100) || !isStringIn(skill.name, 100) ||
+          !isStringIn(skill.description, L.maxTextLength)) fail("技能名稱或描述不合法");
+      if (!isNumIn(skill.cooldown, 1, L.maxSkillCooldown)) fail("技能冷卻超出合理範圍");
+      if (!isNumIn(skill.cooldownRemaining, 0, L.maxSkillCooldown))
+        fail("技能冷卻剩餘不合法");
+      if (isFiniteNumber(skill.cooldown) && isFiniteNumber(skill.cooldownRemaining) &&
+          skill.cooldownRemaining > skill.cooldown) fail("技能冷卻剩餘高於冷卻時間");
+      if (!isNumIn(skill.multiplier, 0.1, L.maxSkillMultiplier))
+        fail("技能倍率超出合理範圍");
+    }
+  }
+
+  if (!Array.isArray(d.log) || d.log.length > L.maxLogEntries) {
+    fail("紀錄不合法或數量過多");
+  } else {
+    for (const entry of d.log) {
+      if (!isRecord(entry) || !isStringIn(entry.id, 100) ||
+          !isFiniteNumber(entry.time) || entry.time < 0 ||
+          !isStringIn(entry.text, L.maxTextLength) ||
+          !["system", "battle", "loot", "adventure", "cultivation"].includes(entry.kind as string)) {
+        fail("紀錄格式不合法");
+        break;
+      }
+    }
+  }
+
+  if (!isRecord(d.companion)) fail("靈狐狀態不合法");
+  else {
+    if (!isStringIn(d.companion.name, 100)) fail("靈狐名稱不合法");
+    if (!isNumIn(d.companion.affection, 0, 100)) fail("靈狐好感度超出 0–100");
+    if (!isIntIn(d.companion.level, 1, 5)) fail("靈狐等級不合法");
+    if (!isFiniteNumber(d.companion.lastInteractionAt) || d.companion.lastInteractionAt < 0)
+      fail("靈狐互動時間不合法");
+  }
+
+  if (!isRecord(d.adventure)) fail("奇遇狀態不合法");
+  else {
+    if (!isStringIn(d.adventure.lastEvent, 200) || !isStringIn(d.adventure.lastResult, L.maxTextLength))
+      fail("奇遇內容不合法");
+    if (!isFiniteNumber(d.adventure.cooldownUntil) || d.adventure.cooldownUntil < 0 ||
+        d.adventure.cooldownUntil > now + 24 * 60 * 60 * 1000)
+      fail("奇遇冷卻時間不合法");
+  }
+
+  if (errors.length > 0) return { ok: false, errors: [...new Set(errors)] };
+
+  const state = structuredClone(d) as unknown as GameState;
+  state.name = state.name.trim().slice(0, 18);
+  state.log = state.log.slice(0, 60);
+  state.inventory = state.inventory.filter((item) => item.quantity > 0 || item.equipped);
+  // Recompute derived stats; hp keeps its previous ratio of maxHp.
+  syncStats(state);
+  state.companion.level = Math.min(5, 1 + Math.floor(state.companion.affection / 25));
+  return { ok: true, errors: [], state };
+}
+
+export function isValidSave(value: unknown): value is GameState {
+  return validateSave(value).ok;
+}
+
+export function deserializeSave(contents: string, now = Date.now()): GameState {
   let parsed: unknown;
   try {
     parsed = JSON.parse(contents);
   } catch {
     throw new Error("備份檔不是有效的 JSON。");
   }
-  if (!isValidSave(parsed)) {
-    throw new Error("備份格式不相容或內容不完整，原有進度未變更。");
+  const result = validateSave(parsed, now);
+  if (!result.ok || !result.state) {
+    throw new Error(
+      `備份格式不相容或內容不合法（${result.errors.join("、")}），原有進度未變更。`,
+    );
   }
-  const state = structuredClone(parsed);
-  state.log = state.log.slice(0, 60);
-  state.inventory = state.inventory.filter(
-    (item) =>
-      item &&
-      typeof item.id === "string" &&
-      typeof item.name === "string" &&
-      typeof item.quantity === "number",
-  );
-  return state;
+  return result.state;
 }

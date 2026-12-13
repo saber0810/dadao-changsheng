@@ -44,6 +44,10 @@ export interface GameState {
   version: 1;
   createdAt: number;
   lastSeenAt: number;
+  /** Monotonic watermark of the last settled offline period (optional: absent in old saves). */
+  lastOfflineClaimAt?: number;
+  /** Count of detected clock rollbacks / anomalies (optional: absent in old saves). */
+  clockAnomalyCount?: number;
   name: string;
   path: CultivationPath;
   spiritRoot: string;

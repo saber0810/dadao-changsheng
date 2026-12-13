@@ -34,6 +34,16 @@ function GameApp() {
         setOfflineSummary(result.summary);
       }
     } catch (error) {
+      // Preserve the unreadable save under a backup key before any new
+      // game can overwrite it, so progress is recoverable by hand.
+      try {
+        const raw = window.localStorage.getItem(SAVE_KEY);
+        if (raw && !window.localStorage.getItem(`${SAVE_KEY}-unreadable-backup`)) {
+          window.localStorage.setItem(`${SAVE_KEY}-unreadable-backup`, raw);
+        }
+      } catch {
+        // Storage unavailable; the notice below still informs the player.
+      }
       setNotice(
         error instanceof Error
           ? `讀取進度時遇到問題：${error.message}。可匯入備份，或開始新旅程。`
