@@ -23,12 +23,32 @@ function GameApp() {
     setState(next);
   }, []);
 
+  // Foreground ticking uses a monotonic clock, so wall-clock jumps while
+  // the game is open grant nothing extra. A long monotonic gap (hidden
+  // tab, sleep) is settled as offline time instead.
+  const lastTickMonoRef = useRef<number | null>(null);
+  const settle = useCallback((): GameState | null => {
+    const current = gameRef.current;
+    if (!current) return null;
+    const now = Date.now();
+    const mono = performance.now();
+    const last = lastTickMonoRef.current;
+    lastTickMonoRef.current = mono;
+    if (last === null || mono - last > 10_000) {
+      const result = grantOfflineRewards(current, now);
+      if (result.summary) setOfflineSummary(result.summary);
+      return result.state;
+    }
+    return advanceGame(current, mono - last, now);
+  }, []);
+
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(SAVE_KEY);
       if (saved) {
         const restored = deserializeSave(saved);
         const result = grantOfflineRewards(restored);
+        lastTickMonoRef.current = performance.now();
         gameRef.current = result.state;
         setState(result.state);
         setOfflineSummary(result.summary);
@@ -66,16 +86,25 @@ function GameApp() {
   useEffect(() => {
     if (!ready) return;
     const timer = window.setInterval(() => {
-      const current = gameRef.current;
-      if (!current) return;
-      const now = Date.now();
-      commit(advanceGame(current, now - current.lastSeenAt, now));
+      if (document.hidden) return; // settled as offline on return
+      const next = settle();
+      if (next) commit(next);
     }, 1_000);
-    return () => window.clearInterval(timer);
-  }, [commit, ready]);
+    const onVisible = () => {
+      if (document.hidden) return;
+      const next = settle();
+      if (next) commit(next);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [commit, ready, settle]);
 
   const onCreate = useCallback(
     (name: string, path: CultivationPath) => {
+      lastTickMonoRef.current = performance.now();
       const next = createNewGame(name, path);
       setNotice(null);
       setOfflineSummary(null);
@@ -90,7 +119,7 @@ function GameApp() {
       const current = gameRef.current;
       if (!current) return;
       const now = Date.now();
-      const upToDate = advanceGame(current, now - current.lastSeenAt, now);
+      const upToDate = settle() ?? current;
       commit(applyAction(upToDate, action, now));
     },
     [commit],
@@ -100,7 +129,7 @@ function GameApp() {
     const current = gameRef.current;
     if (!current) return;
     const now = Date.now();
-    const fresh = advanceGame(current, now - current.lastSeenAt, now);
+    const fresh = settle() ?? current;
     commit(fresh);
     const blob = new Blob([JSON.stringify(fresh, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -110,7 +139,7 @@ function GameApp() {
     anchor.click();
     URL.revokeObjectURL(url);
     setNotice("備份已匯出，請妥善保存檔案。");
-  }, [commit]);
+  }, [commit, settle]);
 
   const onImportFile = useCallback(
     (contents: string) => {
@@ -123,6 +152,7 @@ function GameApp() {
         return;
       }
         const now = Date.now();
+        lastTickMonoRef.current = performance.now();
         const result = grantOfflineRewards(imported, now);
         commit(result.state);
         setOfflineSummary(result.summary);

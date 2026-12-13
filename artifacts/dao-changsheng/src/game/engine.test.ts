@@ -13,6 +13,12 @@ import type { CultivationPath, GameState } from "./types.ts";
 
 const NOW = 1_800_000_000_000;
 const clone = (s: GameState): GameState => structuredClone(s);
+/** Foreground ticking: one monotonic second at a time. */
+function tick(s: GameState, seconds: number, startNow = NOW): GameState {
+  let cur = s;
+  for (let i = 1; i <= seconds; i += 1) cur = advanceGame(cur, 1_000, startNow + i * 1000);
+  return cur;
+}
 
 // ---------- creation / paths ----------
 test("new game: three paths initialize with distinct stats and skills", () => {
@@ -31,11 +37,11 @@ test("new game: three paths initialize with distinct stats and skills", () => {
 // ---------- cultivation / breakthrough ----------
 test("training accrues cultivation; paused training heals instead", () => {
   const s = createNewGame("測試", "劍修", NOW);
-  const after = advanceGame(s, 60_000, NOW + 60_000);
+  const after = tick(s, 60);
   assert.ok(after.cultivation > s.cultivation);
   const paused = applyAction(s, { type: "training.toggle" }, NOW);
   paused.hp = 10;
-  const healed = advanceGame(paused, 10_000, NOW + 10_000);
+  const healed = tick(paused, 10);
   assert.equal(healed.cultivation, paused.cultivation);
   assert.ok(healed.hp > 10);
 });
@@ -137,7 +143,7 @@ test("battle: auto battle damages enemy, skill respects cooldown, victory loots"
   w = applyAction(w, { type: "battle.start" }, NOW);
   w.battle!.hp = 1;
   const stonesBefore = w.stones;
-  w = advanceGame(w, 4_000, NOW + 4_000);
+  w = tick(w, 4);
   assert.equal(w.stage, 1);
   assert.ok(w.stones > stonesBefore);
 });
@@ -149,7 +155,7 @@ test("battle: player defeat restores hp and stops auto battle; boss at stage 5",
   assert.equal(s.battle?.isBoss, true);
   s.hp = 1;
   s.battle!.attack = 10_000;
-  s = advanceGame(s, 6_000, NOW + 6_000);
+  s = tick(s, 6);
   assert.ok(s.hp > 1);
   assert.equal(s.autoBattle, false);
 });
@@ -159,8 +165,8 @@ test("inventory: equip recalculates stats, replace keeps one per kind, pill use"
   let s = createNewGame("測試", "劍修", NOW);
   const attackBefore = s.attack;
   s.inventory.push({
-    id: "test-weapon", name: "試劍", kind: "weapon", rarity: "珍品",
-    description: "測試", quantity: 1, attack: 13,
+    id: "test-weapon", name: "玄鐵重刃", kind: "weapon", rarity: "珍品",
+    description: "沉如山嶽，揮動時有風雷之聲。", quantity: 1, attack: 13,
   });
   s = applyAction(s, { type: "inventory.equip", itemId: "test-weapon" }, NOW);
   assert.ok(s.attack > attackBefore);
@@ -225,8 +231,8 @@ test("save: illegal values are rejected", () => {
       s.battle = { name: "狼", title: "獸", hp: 10, maxHp: 10, attack: 1e12, defense: 0, isBoss: false };
     }],
     ["two weapons equipped", (s) => {
-      s.inventory.push({ id: "w2", name: "劍二", kind: "weapon", rarity: "凡品",
-        description: "", quantity: 1, attack: 1, equipped: true });
+      s.inventory.push({ id: "w2", name: "青鋒長劍", kind: "weapon", rarity: "良品",
+        description: "", quantity: 1, attack: 7, equipped: true });
     }],
     ["pill equipped", (s) => {
       s.inventory.find((i: any) => i.kind === "pill").equipped = true;
@@ -234,7 +240,7 @@ test("save: illegal values are rejected", () => {
     ["duplicate item ids", (s) => { s.inventory[1].id = s.inventory[0].id; }],
     ["inventory too large", (s) => {
       s.inventory = Array.from({ length: 501 }, (_, i) => ({
-        id: `i${i}`, name: "物", kind: "material", rarity: "凡品",
+        id: `i${i}`, name: "靈果", kind: "material", rarity: "良品",
         description: "", quantity: 1,
       }));
     }],
@@ -260,4 +266,126 @@ test("save: malformed JSON throws and leaves caller state untouched", () => {
   assert.throws(() => deserializeSave(JSON.stringify({ version: 1 }), NOW));
   assert.throws(() => deserializeSave("null", NOW));
   assert.equal(current.cultivation, validSave().cultivation);
+});
+
+// ---------- round-2 review fixes ----------
+test("save: equipped weapon attack edited to 1000 is rejected, not adopted", () => {
+  const s = validSave() as unknown as Record<string, any>;
+  const weapon = s.inventory.find((i: any) => i.kind === "weapon" && i.equipped);
+  weapon.attack = 1000;
+  const result = validateSave(s, NOW);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((e) => e.includes("目錄")));
+});
+
+test("save: kind/stat combinations must match the trusted catalog", () => {
+  const cases: Array<[string, (s: Record<string, any>) => void]> = [
+    ["weapon relabeled as armor", (s) => {
+      s.inventory.find((i: any) => i.kind === "weapon").kind = "armor";
+    }],
+    ["attack grafted onto accessory", (s) => {
+      s.inventory.push({ id: "acc", name: "溫玉佩", kind: "accessory", rarity: "珍品",
+        description: "", quantity: 1, maxHp: 24, defense: 2, attack: 50, equipped: true });
+    }],
+    ["attack grafted onto pill", (s) => {
+      s.inventory.find((i: any) => i.kind === "pill").attack = 10;
+    }],
+    ["unknown item name", (s) => {
+      s.inventory.push({ id: "x", name: "滅世神劍", kind: "weapon", rarity: "靈品",
+        description: "", quantity: 1, attack: 999 });
+    }],
+    ["rarity upgraded", (s) => {
+      s.inventory.find((i: any) => i.kind === "weapon").rarity = "靈品";
+    }],
+    ["stat removed", (s) => {
+      delete s.inventory.find((i: any) => i.kind === "weapon").attack;
+    }],
+    ["non-stackable quantity", (s) => {
+      s.inventory.find((i: any) => i.kind === "weapon").quantity = 5;
+    }],
+    ["skill multiplier edited within cap", (s) => { s.skills[0].multiplier = 9; }],
+  ];
+  for (const [label, mutate] of cases) {
+    const s = validSave() as unknown as Record<string, any>;
+    mutate(s);
+    assert.equal(validateSave(s, NOW).ok, false, `expected rejection: ${label}`);
+  }
+  // A genuine catalog drop validates and syncStats adopts its real stats.
+  const s = validSave() as unknown as Record<string, any>;
+  s.inventory.push({ id: "drop", name: "玄鐵重刃", kind: "weapon", rarity: "珍品",
+    description: "", quantity: 1, attack: 13, equipped: true });
+  s.inventory.find((i: any) => i.name === "青竹劍").equipped = false;
+  const ok = validateSave(s, NOW);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.state!.attack >= 13 && ok.state!.attack < 100);
+});
+
+test("foreground: wall clock +4min per tick grants only monotonic time", () => {
+  const base = createNewGame("測試", "劍修", NOW);
+  const rate = getTrainingRate(base);
+  let cur = clone(base);
+  // System clock jumps +4 minutes before every 1-second foreground tick.
+  for (let i = 1; i <= 10; i += 1) {
+    cur = advanceGame(cur, 1_000, NOW + i * 4 * 60_000);
+  }
+  assert.ok(Math.abs(cur.cultivation - base.cultivation - rate * 10) < 0.001);
+  // Even a caller passing the wall delta is capped per foreground call.
+  let capped = clone(base);
+  for (let i = 1; i <= 10; i += 1) {
+    capped = advanceGame(capped, 4 * 60_000, NOW + i * 4 * 60_000);
+  }
+  assert.ok(capped.cultivation - base.cultivation <= rate * 5 * 10 + 0.001);
+});
+
+test("offline: gradual +4min advances never exceed wall-clock elapsed", () => {
+  // Documented limitation: repeated short absences are indistinguishable
+  // from gradual clock advances in a local save. What must hold is that
+  // credited time never exceeds total wall-clock advance (no double count)
+  // and each settlement stays within the 8-hour cap.
+  const base = createNewGame("測試", "劍修", NOW);
+  const rate = getTrainingRate(base);
+  let cur = clone(base);
+  for (let i = 1; i <= 10; i += 1) {
+    cur = grantOfflineRewards(cur, NOW + i * 4 * 60_000).state;
+  }
+  const credited = (cur.cultivation - base.cultivation) / rate;
+  assert.ok(Math.abs(credited - 10 * 240) < 0.001);
+});
+
+test("clock anomaly: continuous rollback counts once per episode", () => {
+  const base = createNewGame("測試", "劍修", NOW);
+  let cur = clone(base);
+  for (let i = 0; i < 10; i += 1) {
+    cur = grantOfflineRewards(cur, NOW - 3_600_000 + i * 1000).state;
+    cur = advanceGame(cur, 1_000, NOW - 3_600_000 + i * 1000);
+  }
+  assert.equal(cur.clockAnomalyCount, 1);
+  assert.equal(cur.cultivation, base.cultivation);
+  // Clock restored: episode clears; a new rollback counts again.
+  cur = grantOfflineRewards(cur, NOW + 60_000).state;
+  assert.equal(cur.clockAnomalyActive, false);
+  cur = grantOfflineRewards(cur, NOW - 3_600_000).state;
+  assert.equal(cur.clockAnomalyCount, 2);
+});
+
+test("sub-second remainder accumulates across settlements", () => {
+  const base = createNewGame("測試", "劍修", NOW);
+  const rate = getTrainingRate(base);
+  // Offline: three 400ms absences = 1.2s credited as 1s + 200ms carried.
+  let cur = clone(base);
+  for (let i = 1; i <= 3; i += 1) {
+    cur = grantOfflineRewards(cur, NOW + i * 400).state;
+  }
+  assert.ok(Math.abs(cur.cultivation - base.cultivation - rate * 1) < 0.001);
+  assert.equal(cur.subSecondRemainderMs, 200);
+  // Foreground: three 400ms ticks tick exactly one whole second.
+  let fg = clone(base);
+  for (let i = 1; i <= 3; i += 1) fg = advanceGame(fg, 400, NOW + i * 400);
+  assert.ok(Math.abs(fg.cultivation - base.cultivation - rate * 1) < 0.001);
+  assert.equal(fg.subSecondRemainderMs, 200);
+  // Remainder survives save validation; out-of-range remainder is rejected.
+  assert.equal(validateSave(clone(cur), NOW + 1200).ok, true);
+  const bad = clone(cur) as unknown as Record<string, any>;
+  bad.subSecondRemainderMs = 5000;
+  assert.equal(validateSave(bad, NOW + 1200).ok, false);
 });

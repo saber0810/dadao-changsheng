@@ -48,6 +48,10 @@ export interface GameState {
   lastOfflineClaimAt?: number;
   /** Count of detected clock rollbacks / anomalies (optional: absent in old saves). */
   clockAnomalyCount?: number;
+  /** True while a rollback episode is ongoing; count increments once per episode. */
+  clockAnomalyActive?: boolean;
+  /** Uncredited sub-second remainder (0-999ms) carried between settlements. */
+  subSecondRemainderMs?: number;
   name: string;
   path: CultivationPath;
   spiritRoot: string;

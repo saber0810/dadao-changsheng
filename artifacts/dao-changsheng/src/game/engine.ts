@@ -61,37 +61,58 @@ const PATHS: Record<
   },
 };
 
-const GEAR: Array<Omit<GameItem, "id" | "quantity">> = [
-  {
-    name: "青鋒長劍",
-    kind: "weapon",
-    rarity: "良品",
-    description: "劍鋒映著一線秋水。",
-    attack: 7,
+/**
+ * Trusted item catalog: every item the game can ever produce, with its exact
+ * kind/rarity/stats. Save validation checks inventory against this catalog
+ * instead of trusting per-item numbers under a loose cap, so editing a
+ * weapon's attack to 1,000 (or grafting attack onto an accessory) is
+ * rejected rather than adopted by syncStats.
+ */
+export const ITEM_CATALOG: Record<
+  string,
+  Omit<GameItem, "id" | "quantity" | "equipped"> & { stackable: boolean }
+> = {
+  青竹劍: {
+    name: "青竹劍", kind: "weapon", rarity: "凡品",
+    description: "初入山門時領得的練習木劍。", attack: 4, stackable: false,
   },
-  {
-    name: "雲紋護腕",
-    kind: "armor",
-    rarity: "良品",
-    description: "以靈蠶絲織成，輕便而堅韌。",
-    defense: 4,
+  素紋道袍: {
+    name: "素紋道袍", kind: "armor", rarity: "凡品",
+    description: "素雅道袍，能略擋風寒。", defense: 2, stackable: false,
   },
-  {
-    name: "溫玉佩",
-    kind: "accessory",
-    rarity: "珍品",
-    description: "佩之可安神定息。",
-    maxHp: 24,
-    defense: 2,
+  凝氣丹: {
+    name: "凝氣丹", kind: "pill", rarity: "凡品",
+    description: "服下後即刻獲得 45 點修為。", stackable: true,
   },
-  {
-    name: "玄鐵重刃",
-    kind: "weapon",
-    rarity: "珍品",
-    description: "沉如山嶽，揮動時有風雷之聲。",
-    attack: 13,
+  回春丹: {
+    name: "回春丹", kind: "pill", rarity: "良品",
+    description: "回復 55% 最大氣血。", stackable: true,
   },
-];
+  靈果: {
+    name: "靈果", kind: "material", rarity: "良品",
+    description: "狐狸喜愛的清甜野果，可提升靈狐好感。", stackable: true,
+  },
+  青鋒長劍: {
+    name: "青鋒長劍", kind: "weapon", rarity: "良品",
+    description: "劍鋒映著一線秋水。", attack: 7, stackable: false,
+  },
+  雲紋護腕: {
+    name: "雲紋護腕", kind: "armor", rarity: "良品",
+    description: "以靈蠶絲織成，輕便而堅韌。", defense: 4, stackable: false,
+  },
+  溫玉佩: {
+    name: "溫玉佩", kind: "accessory", rarity: "珍品",
+    description: "佩之可安神定息。", maxHp: 24, defense: 2, stackable: false,
+  },
+  玄鐵重刃: {
+    name: "玄鐵重刃", kind: "weapon", rarity: "珍品",
+    description: "沉如山嶽，揮動時有風雷之聲。", attack: 13, stackable: false,
+  },
+};
+
+const GEAR = ["青鋒長劍", "雲紋護腕", "溫玉佩", "玄鐵重刃"].map(
+  (name) => ITEM_CATALOG[name],
+);
 
 const ENEMY_NAMES = [
   ["山野灰狼", "林間遊獸"],
@@ -188,10 +209,11 @@ function chooseRoot(): string {
 }
 
 function createItem(
-  item: Omit<GameItem, "id" | "quantity">,
+  item: Omit<GameItem, "id" | "quantity"> & { stackable?: boolean },
   quantity = 1,
 ): GameItem {
-  return { ...item, id: id("item"), quantity };
+  const { stackable: _stackable, ...rest } = item;
+  return { ...rest, id: id("item"), quantity };
 }
 
 export function createNewGame(name: string, path: CultivationPath, now = Date.now()): GameState {
@@ -218,53 +240,11 @@ export function createNewGame(name: string, path: CultivationPath, now = Date.no
     nextBattleIn: 0,
     skills: [{ ...PATHS[chosenPath].skill }],
     inventory: [
-      createItem(
-        {
-          name: "青竹劍",
-          kind: "weapon",
-          rarity: "凡品",
-          description: "初入山門時領得的練習木劍。",
-          attack: 4,
-          equipped: true,
-        },
-      ),
-      createItem(
-        {
-          name: "素紋道袍",
-          kind: "armor",
-          rarity: "凡品",
-          description: "素雅道袍，能略擋風寒。",
-          defense: 2,
-          equipped: true,
-        },
-      ),
-      createItem(
-        {
-          name: "凝氣丹",
-          kind: "pill",
-          rarity: "凡品",
-          description: "服下後即刻獲得 45 點修為。",
-        },
-        3,
-      ),
-      createItem(
-        {
-          name: "回春丹",
-          kind: "pill",
-          rarity: "良品",
-          description: "回復 55% 最大氣血。",
-        },
-        2,
-      ),
-      createItem(
-        {
-          name: "靈果",
-          kind: "material",
-          rarity: "良品",
-          description: "狐狸喜愛的清甜野果，可提升靈狐好感。",
-        },
-        2,
-      ),
+      createItem({ ...ITEM_CATALOG["青竹劍"], equipped: true }),
+      createItem({ ...ITEM_CATALOG["素紋道袍"], equipped: true }),
+      createItem(ITEM_CATALOG["凝氣丹"], 3),
+      createItem(ITEM_CATALOG["回春丹"], 2),
+      createItem(ITEM_CATALOG["靈果"], 2),
     ],
     companion: { name: "阿璃", affection: 12, level: 1, lastInteractionAt: 0 },
     adventure: { lastEvent: "山門小徑", lastResult: "晨霧未散，山風送來一縷清氣。", cooldownUntil: 0 },
@@ -393,23 +373,46 @@ export const MAX_REALM_INDEX = 25;
 export const OFFLINE_CAP_SECONDS = 8 * 60 * 60;
 /** Clock skew tolerated before a backwards clock is treated as an anomaly. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;
+/**
+ * Foreground ticking vs offline settlement are separate paths:
+ * - advanceGame is foreground only. Callers pass a monotonic delta
+ *   (performance.now), never a wall-clock difference, and credited time is
+ *   capped per call, so jumping the system clock forward while the game is
+ *   open cannot mint cultivation. Longer absences (hidden tab, sleep) must
+ *   go through grantOfflineRewards, which is wall-clock based and capped
+ *   at 8 hours per settlement.
+ * - Neither path can fully prevent cheating in a local-save architecture:
+ *   repeated genuine-looking absences (or gradual clock advances between
+ *   sessions) are indistinguishable from real time passing. The watermark
+ *   only guarantees the same period is never credited twice.
+ */
+export const MAX_FOREGROUND_TICK_SECONDS = 5;
+
+/** Record a rollback once per continuous episode, not once per tick. */
+function noteClockAnomaly(next: GameState): boolean {
+  if (next.clockAnomalyActive) return false;
+  next.clockAnomalyActive = true;
+  next.clockAnomalyCount = (next.clockAnomalyCount ?? 0) + 1;
+  return true;
+}
 
 export function advanceGame(state: GameState, elapsedMs: number, now = Date.now()): GameState {
   const next = structuredClone(state);
   // Monotonic watermark: lastSeenAt never moves backwards, so setting the
   // system clock back and forward again cannot re-settle the same period.
   if (now < state.lastSeenAt - CLOCK_SKEW_MS) {
-    next.clockAnomalyCount = (next.clockAnomalyCount ?? 0) + 1;
+    noteClockAnomaly(next);
     return next;
   }
-  const elapsed = Math.min(OFFLINE_CAP_SECONDS, Math.max(0, elapsedMs / 1000));
-  const wholeSeconds = Math.floor(elapsed);
+  next.clockAnomalyActive = false;
+  const creditedMs =
+    Math.min(MAX_FOREGROUND_TICK_SECONDS * 1000, Math.max(0, elapsedMs)) +
+    (next.subSecondRemainderMs ?? 0);
+  const wholeSeconds = Math.floor(creditedMs / 1000);
+  // Carry the sub-second remainder instead of discarding it each tick.
+  next.subSecondRemainderMs = creditedMs - wholeSeconds * 1000;
   for (let second = 0; second < wholeSeconds; second += 1) {
     tickSecond(next, now - (wholeSeconds - second - 1) * 1000);
-  }
-  const fraction = elapsed - wholeSeconds;
-  if (fraction > 0 && next.training) {
-    next.cultivation += getTrainingRate(next) * fraction;
   }
   next.lastSeenAt = Math.max(state.lastSeenAt, now);
   return next;
@@ -512,12 +515,7 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
         const fruit = next.inventory.find((candidate) => candidate.name === "靈果");
         if (fruit) fruit.quantity += 1;
         else next.inventory.push(
-          createItem({
-            name: "靈果",
-            kind: "material",
-            rarity: "良品",
-            description: "狐狸喜愛的清甜野果，可提升靈狐好感。",
-          }),
+          createItem(ITEM_CATALOG["靈果"]),
         );
         next.adventure.lastEvent = "林間靈果";
         next.adventure.lastResult = "你在枝頭採下一枚靈果，阿璃一定會喜歡。";
@@ -581,7 +579,13 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
  *   is kept, so a later honest reading resumes from where it left off.
  * - Rewards are capped at 8 hours however far the clock jumps.
  * - Short absences (<60s) are no longer discarded: cultivation accrues
- *   proportionally, only the summary popup is suppressed.
+ *   proportionally, only the summary popup is suppressed, and the
+ *   sub-second remainder is carried into the next settlement.
+ * - Known limitation: gradually advancing the clock between sessions
+ *   (e.g. +4 minutes at a time) is indistinguishable from genuine short
+ *   absences, so total credited time can match total wall-clock advance.
+ *   It can never exceed it or double-count a period, but a local save
+ *   cannot prove real time passed; that needs server time / cloud saves.
  */
 export function grantOfflineRewards(state: GameState, now = Date.now()): {
   state: GameState;
@@ -590,13 +594,22 @@ export function grantOfflineRewards(state: GameState, now = Date.now()): {
   const anchor = Math.max(state.lastSeenAt, state.lastOfflineClaimAt ?? 0);
   if (now < anchor - CLOCK_SKEW_MS) {
     const next = structuredClone(state);
-    next.clockAnomalyCount = (next.clockAnomalyCount ?? 0) + 1;
-    addLog(next, "偵測到系統時間異常，離線收益暫停結算，進度未受影響。", "system", anchor);
+    if (noteClockAnomaly(next)) {
+      addLog(next, "偵測到系統時間異常，離線收益暫停結算，進度未受影響。", "system", anchor);
+    }
     return { state: next, summary: null };
   }
-  const elapsedSeconds = Math.max(0, (now - anchor) / 1000);
-  const seconds = Math.min(OFFLINE_CAP_SECONDS, Math.floor(elapsedSeconds));
   const next = structuredClone(state);
+  next.clockAnomalyActive = false;
+  // Include the carried sub-second remainder so repeated short absences
+  // accumulate instead of each discarding its fractional second. Time
+  // spent not training banks nothing.
+  const elapsedMs = Math.max(0, now - anchor) + (state.training ? (state.subSecondRemainderMs ?? 0) : 0);
+  const seconds = Math.min(OFFLINE_CAP_SECONDS, Math.floor(elapsedMs / 1000));
+  next.subSecondRemainderMs =
+    state.training && elapsedMs < OFFLINE_CAP_SECONDS * 1000
+      ? elapsedMs - seconds * 1000
+      : 0;
   next.lastSeenAt = Math.max(anchor, now);
   next.lastOfflineClaimAt = Math.max(anchor, now);
   if (seconds < 1 || !state.training) {
@@ -705,6 +718,10 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
     fail("離線結算時間不合法");
   if (d.clockAnomalyCount !== undefined && !isIntIn(d.clockAnomalyCount, 0, 1_000_000))
     fail("時間異常紀錄不合法");
+  if (d.clockAnomalyActive !== undefined && typeof d.clockAnomalyActive !== "boolean")
+    fail("時間異常狀態不合法");
+  if (d.subSecondRemainderMs !== undefined && !isIntIn(d.subSecondRemainderMs, 0, 999))
+    fail("時間餘額不合法");
 
   if (d.battle !== null) {
     if (!isRecord(d.battle)) fail("戰鬥狀態不合法");
@@ -733,14 +750,19 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
       else ids.add(item.id);
       if (!isStringIn(item.name, 100) || !isStringIn(item.description, L.maxTextLength))
         fail("物品名稱或描述不合法");
-      if (!["weapon", "armor", "accessory", "pill", "material"].includes(item.kind as string))
-        fail("物品種類不合法");
-      if (!["凡品", "良品", "珍品", "靈品"].includes(item.rarity as string))
-        fail("物品品階不合法");
       if (!isIntIn(item.quantity, 0, L.maxQuantity)) fail("物品數量超出合理範圍");
-      for (const stat of ["attack", "defense", "maxHp"] as const) {
-        if (item[stat] !== undefined && !isNumIn(item[stat], 0, L.maxItemStat))
-          fail(`物品屬性 ${stat} 超出合理範圍`);
+      // Trusted-catalog check: name/kind/rarity/stats must exactly match a
+      // real item definition. A cap alone would let attack=1000 through.
+      const def = isStringIn(item.name, 100) ? ITEM_CATALOG[item.name] : undefined;
+      if (!def) fail("物品不在可信任目錄中");
+      else {
+        if (item.kind !== def.kind) fail("物品種類與目錄定義不一致");
+        if (item.rarity !== def.rarity) fail("物品品階與目錄定義不一致");
+        for (const stat of ["attack", "defense", "maxHp"] as const) {
+          if (item[stat] !== def[stat]) fail(`物品屬性 ${stat} 與目錄定義不一致`);
+        }
+        if (!def.stackable && isIntIn(item.quantity, 0, L.maxQuantity) && item.quantity > 1)
+          fail("不可堆疊物品數量不合法");
       }
       if (item.equipped !== undefined && typeof item.equipped !== "boolean")
         fail("裝備狀態不合法");
@@ -768,6 +790,12 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
           skill.cooldownRemaining > skill.cooldown) fail("技能冷卻剩餘高於冷卻時間");
       if (!isNumIn(skill.multiplier, 0.1, L.maxSkillMultiplier))
         fail("技能倍率超出合理範圍");
+      const skillDef = (["劍修", "法修", "體修"].includes(d.path as string)
+        ? PATHS[d.path as CultivationPath].skill
+        : undefined);
+      if (!skillDef || skill.id !== skillDef.id || skill.name !== skillDef.name ||
+          skill.cooldown !== skillDef.cooldown || skill.multiplier !== skillDef.multiplier)
+        fail("技能與流派定義不一致");
     }
   }
 
@@ -809,6 +837,7 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
   state.name = state.name.trim().slice(0, 18);
   state.log = state.log.slice(0, 60);
   state.inventory = state.inventory.filter((item) => item.quantity > 0 || item.equipped);
+  for (const item of state.inventory) item.description = ITEM_CATALOG[item.name].description;
   // Recompute derived stats; hp keeps its previous ratio of maxHp.
   syncStats(state);
   state.companion.level = Math.min(5, 1 + Math.floor(state.companion.affection / 25));
