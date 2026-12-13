@@ -9,7 +9,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   game:
@@ -51,3 +51,15 @@ jobs:
           path: artifacts/dao-changsheng/dist/public/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish build files to isolated build-output branch
+        if: github.ref == 'refs/heads/fix/chatgpt-auth-relogin'
+        run: |
+          mkdir -p /tmp/dao-changsheng-public
+          cp -a artifacts/dao-changsheng/dist/public/. /tmp/dao-changsheng-public/
+          git checkout --orphan build-output
+          git clean -fdx
+          cp -a /tmp/dao-changsheng-public/. .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build: preview ${GITHUB_SHA}"
+          git push --force origin HEAD:refs/heads/build-output
