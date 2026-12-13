@@ -579,3 +579,107 @@
   .restore-overlay { align-items: end; padding: 10px; }
   .restore-dialog { max-height: 86dvh; padding: 24px 16px 16px; }
 }
+
+
+/* Phase 1 ink-wash 2D animation layer: vector art keeps the first pass crisp and lightweight on mobile. */
+.cultivator-illustration {
+  position: absolute;
+  z-index: 4;
+  right: 5%;
+  bottom: -13px;
+  width: min(48%, 225px);
+  height: 96%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 9px rgba(42, 59, 48, .16));
+  animation: ink-cultivator-idle 4.8s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.ink-character-aura { transform-origin: 108px 112px; animation: ink-aura-breathe 7s ease-in-out infinite; }
+.ink-character-mist { animation: ink-mist-drift 8s ease-in-out infinite alternate; }
+.ink-character-particles { animation: ink-particles 3.4s ease-in-out infinite alternate; }
+.combatant-ink-player { width: 58px; height: 68px; overflow: visible; animation: ink-combat-idle 2.7s ease-in-out infinite; }
+.combatant-ink-player .ink-character-aura,
+.combatant-ink-player .ink-character-mist,
+.combatant-ink-player .ink-character-particles { display: none; }
+.combatant-ink-player .ink-character-body { transform: translate(-42px,-45px) scale(.72); transform-origin: 108px 130px; }
+.combatant-ink-beast { width: 70px; height: 62px; overflow: visible; animation: ink-beast-breathe 2.1s ease-in-out infinite; }
+.ink-beast-aura { transform-origin: 60px 51px; animation: ink-aura-breathe 3.8s ease-in-out infinite; }
+.ink-beast-body { transform-origin: 60px 60px; }
+.combat-impact .enemy-sigil { animation: ink-hit-shake .42s ease-out; }
+.combat-impact .player-sigil { animation: ink-hit-shake .36s ease-out reverse; }
+.combat-impact .enemy-sigil::after {
+  content: "";
+  position: absolute;
+  width: 76px;
+  height: 76px;
+  border: 2px solid rgba(174, 105, 75, .65);
+  border-radius: 50%;
+  animation: ink-impact-ring .55s ease-out both;
+}
+.combat-sigil { position: relative; overflow: visible; }
+.fox-body { animation: fox-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.fox-tail.tail-a { animation: fox-tail-sway 3.5s ease-in-out infinite alternate; transform-origin: 70% 95%; }
+.fox-tail.tail-b { animation: fox-tail-sway 3.5s ease-in-out -1.4s infinite alternate-reverse; transform-origin: 30% 95%; }
+.mist-a { animation: ink-scene-mist 10s ease-in-out infinite alternate; }
+.mist-b { animation: ink-scene-mist 13s ease-in-out -4s infinite alternate-reverse; }
+
+@keyframes ink-cultivator-idle {
+  0%, 100% { transform: translateY(0) rotate(-.4deg); }
+  50% { transform: translateY(-5px) rotate(.4deg); }
+}
+@keyframes ink-combat-idle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.025); }
+}
+@keyframes ink-beast-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1px) scale(1.035); }
+}
+@keyframes ink-aura-breathe {
+  0%, 100% { opacity: .32; transform: scale(.96) rotate(-3deg); }
+  50% { opacity: .72; transform: scale(1.04) rotate(3deg); }
+}
+@keyframes ink-mist-drift {
+  from { transform: translateX(-5px); opacity: .45; }
+  to { transform: translateX(7px); opacity: .82; }
+}
+@keyframes ink-particles {
+  from { opacity: .35; transform: translateY(3px); }
+  to { opacity: .95; transform: translateY(-5px); }
+}
+@keyframes ink-hit-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px) rotate(-3deg); }
+  45% { transform: translateX(4px) rotate(3deg); }
+  70% { transform: translateX(-2px); }
+}
+@keyframes ink-impact-ring {
+  from { transform: scale(.55); opacity: .85; }
+  to { transform: scale(1.45); opacity: 0; }
+}
+@keyframes fox-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.035); }
+}
+@keyframes fox-tail-sway {
+  from { rotate: -5deg; }
+  to { rotate: 7deg; }
+}
+@keyframes ink-scene-mist {
+  from { translate: -8px 0; opacity: .38; }
+  to { translate: 10px 0; opacity: .78; }
+}
+@media (max-width: 680px) {
+  .cultivator-illustration { right: 2%; width: 47%; height: 95%; bottom: -8px; }
+  .combatant-ink-player { width: 50px; height: 60px; }
+  .combatant-ink-beast { width: 62px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cultivator-illustration, .ink-character-aura, .ink-character-mist,
+  .ink-character-particles, .combatant-ink-player, .combatant-ink-beast,
+  .ink-beast-aura, .fox-body, .fox-tail, .mist-a, .mist-b,
+  .combat-impact .enemy-sigil, .combat-impact .player-sigil {
+    animation: none !important;
+  }
+  .combat-impact .enemy-sigil::after { display: none; }
+}
