@@ -1,9 +1,10 @@
 import type { SVGProps } from "react";
+import type { CultivationPath } from "./types";
 
 type ArtProps = SVGProps<SVGSVGElement> & { className?: string };
 
 /** Original lightweight ink-wash character art. Motion is CSS-driven and pauses for reduced-motion users. */
-export function InkCultivator({ className, ...props }: ArtProps) {
+export function InkCultivator({ className, path = "劍修", ...props }: ArtProps & { path?: CultivationPath }) {
   return (
     <svg className={className} viewBox="0 0 220 260" role="img" aria-label="水墨風修行者" {...props}>
       <defs>
@@ -36,9 +37,22 @@ export function InkCultivator({ className, ...props }: ArtProps) {
         <path d="M93 52c-13-14-11-28-1-36m12 29c-5-17 1-29 13-36m9 41c8-12 8-23 4-33" fill="none" stroke="#303f39" strokeWidth="5" strokeLinecap="round" />
         <path d="M104 82q6 4 12 0" fill="none" stroke="#8e6c59" strokeWidth="1.8" strokeLinecap="round" />
         <path d="M99 111 116 126 133 111" fill="none" stroke="#a98955" strokeWidth="3" />
-        <path d="M153 111 184 29" stroke="#4e6258" strokeWidth="5" strokeLinecap="round" />
-        <path d="m184 29 8-19 2 22-10 13-6-5Z" fill="url(#ink-blade)" stroke="#64796c" strokeWidth="1.5" />
-        <path d="M143 129 158 139" stroke="#9a8153" strokeWidth="5" strokeLinecap="round" />
+        {path === "劍修" && <>
+          <path d="M153 111 184 29" stroke="#4e6258" strokeWidth="5" strokeLinecap="round" />
+          <path d="m184 29 8-19 2 22-10 13-6-5Z" fill="url(#ink-blade)" stroke="#64796c" strokeWidth="1.5" />
+          <path d="M143 129 158 139" stroke="#9a8153" strokeWidth="5" strokeLinecap="round" />
+        </>}
+        {path === "法修" && <g className="ink-path-spell" fill="none" stroke="#8daeb0" strokeWidth="2">
+          <circle cx="176" cy="76" r="15" strokeDasharray="2 4" />
+          <circle cx="176" cy="76" r="7" fill="#d5e4d9" fillOpacity=".75" />
+          <path d="M176 55v-8m0 58v-8m-21-21h-8m58 0h-8" />
+          <path d="m160 60 32 32m0-32-32 32" opacity=".45" />
+        </g>}
+        {path === "體修" && <g className="ink-path-body" fill="none" stroke="#9a7957" strokeWidth="4" strokeLinecap="round">
+          <path d="m48 151 22 8m81-8-20 9" />
+          <path d="m45 164 22 7m84-7-20 8" strokeWidth="2" />
+          <path d="M69 205q39 17 78-1" strokeWidth="3" opacity=".7" />
+        </g>}
       </g>
       <g className="ink-character-particles" fill="#b99b60">
         <circle cx="43" cy="94" r="2.5" /><circle cx="169" cy="76" r="2" /><circle cx="34" cy="163" r="1.7" /><circle cx="188" cy="174" r="2.2" />
