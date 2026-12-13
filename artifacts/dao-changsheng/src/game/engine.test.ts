@@ -389,3 +389,40 @@ test("sub-second remainder accumulates across settlements", () => {
   bad.subSecondRemainderMs = 5000;
   assert.equal(validateSave(bad, NOW + 1200).ok, false);
 });
+
+test("fractional sub-second remainder round-trips; invalid remainders rejected; old save without field imports", () => {
+  const base = createNewGame("測試", "劍修", NOW);
+  // Foreground ticking uses performance.now(), whose deltas are fractional:
+  // a fractional tick must produce a fractional remainder in [0, 1000) that
+  // the game's own export/import accepts.
+  const ticked = advanceGame(clone(base), 400.37, NOW + 400);
+  assert.ok(Math.abs((ticked.subSecondRemainderMs ?? -1) - 400.37) < 0.001);
+  const exported = JSON.stringify(ticked);
+  const imported = deserializeSave(exported, NOW + 400);
+  assert.ok(Math.abs((imported.subSecondRemainderMs ?? -1) - 400.37) < 0.001);
+  // Offline settlement carrying a fractional remainder also stays in range.
+  const settled = grantOfflineRewards(imported, NOW + 1000).state;
+  assert.ok(
+    settled.subSecondRemainderMs !== undefined &&
+      settled.subSecondRemainderMs >= 0 &&
+      settled.subSecondRemainderMs < 1000,
+  );
+  assert.equal(validateSave(clone(settled), NOW + 1000).ok, true);
+  // Boundary and malformed values are still rejected.
+  for (const value of [-0.1, -1, 1000, 1000.5, "400", null, Number.NaN]) {
+    const bad = clone(ticked) as unknown as Record<string, any>;
+    bad.subSecondRemainderMs = value;
+    assert.equal(validateSave(bad, NOW + 400).ok, false, `remainder ${String(value)} must be rejected`);
+  }
+  // 0 and just-under-1000 fractional values are accepted.
+  for (const value of [0, 999.999]) {
+    const okSave = clone(ticked) as unknown as Record<string, any>;
+    okSave.subSecondRemainderMs = value;
+    assert.equal(validateSave(okSave, NOW + 400).ok, true, `remainder ${value} must be accepted`);
+  }
+  // Old save without the field (pre-fix branch / main) still imports.
+  const old = clone(base) as unknown as Record<string, unknown>;
+  delete old.subSecondRemainderMs;
+  assert.equal(validateSave(old, NOW).ok, true);
+  assert.equal(deserializeSave(JSON.stringify(old), NOW).name, base.name);
+});

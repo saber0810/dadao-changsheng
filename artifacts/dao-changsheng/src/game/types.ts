@@ -50,7 +50,7 @@ export interface GameState {
   clockAnomalyCount?: number;
   /** True while a rollback episode is ongoing; count increments once per episode. */
   clockAnomalyActive?: boolean;
-  /** Uncredited sub-second remainder (0-999ms) carried between settlements. */
+  /** Uncredited sub-second remainder in [0, 1000) ms, fractional allowed, carried between settlements. */
   subSecondRemainderMs?: number;
   name: string;
   path: CultivationPath;

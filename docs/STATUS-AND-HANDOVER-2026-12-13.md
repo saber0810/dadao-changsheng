@@ -78,3 +78,30 @@
 1. ChatGPT 獨立審查本分支後再合併 main。
 2. P3 數值模擬腳本（三流派 × 境界成長/打王/生存）。
 3. P4 功法/靈獸分階段擴充；P5 水墨美術與手機體驗；P6 PWA/部署評估。
+
+## 第二輪審查必修（commit a745b71）
+
+- 裝備可信任目錄核對（ITEM_CATALOG 精確比對種類/品階/屬性，未知物品拒絕）；
+  技能定義一致性核對。
+- 前景改 performance.now() 單調計時（advanceGame 每呼叫上限 5 秒），
+  離線結算水位線＋8 小時上限；漸進調快不超額不重複（本機架構無法完全防作弊）。
+- 時間異常 episode 旗標：同一段持續倒退只計一次。
+- 不足一秒餘額 subSecondRemainderMs 跨結算累積。
+- 測試 23/23、typecheck/build 通過；PlayDrop 私人 Preview 已部署供瀏覽器測試。
+
+## Preview 存檔匯入修復（本輪）
+
+- 問題：Preview 匯入報「時間餘額不合法」。根因吻合 ChatGPT 檢查：
+  App.tsx 以 performance.now() 計算前景 elapsedMs（小數毫秒），
+  advanceGame 產生的 subSecondRemainderMs 為小數，validateSave 卻以
+  isIntIn(0, 999) 強制整數，遊戲自己匯出的存檔被自己拒絕。
+  來源判定：舊版（main）存檔沒有 subSecondRemainderMs 欄位，不會觸發此錯誤；
+  匯出流程匯出前先 settle()，幾乎必然寫入小數餘額——失敗的是 Preview
+  自己匯出的存檔（同理 Preview localStorage 存檔重載也會失敗）。
+- 修復：validateSave 接受有限數值 [0, 1000)（不必整數），負數、>=1000、
+  非數值仍拒絕；advanceGame/grantOfflineRewards 以 normalizeRemainderMs
+  正規化餘額，保證前景與離線結算產生的餘額恆在 [0, 1000)。
+- 新增測試：小數毫秒 remainder 匯出/匯入往返、離線結算後仍在範圍、
+  負數/1000/非數值拒絕、0 與 999.999 接受、舊版無欄位存檔可匯入。
+- 測試 24/24 通過；typecheck 通過；build 通過（PORT/BASE_PATH）。
+- main 未修改，等待 ChatGPT 第二輪驗收。

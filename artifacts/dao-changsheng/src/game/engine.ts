@@ -396,6 +396,18 @@ function noteClockAnomaly(next: GameState): boolean {
   return true;
 }
 
+/**
+ * Normalize a carried sub-second remainder to a finite value in [0, 1000).
+ * performance.now() deltas are fractional, so the remainder is fractional
+ * too; anything non-finite or out of range (hand-edited state) becomes 0
+ * rather than poisoning later settlements.
+ */
+function normalizeRemainderMs(value: number | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1000
+    ? value
+    : 0;
+}
+
 export function advanceGame(state: GameState, elapsedMs: number, now = Date.now()): GameState {
   const next = structuredClone(state);
   // Monotonic watermark: lastSeenAt never moves backwards, so setting the
@@ -405,11 +417,14 @@ export function advanceGame(state: GameState, elapsedMs: number, now = Date.now(
     return next;
   }
   next.clockAnomalyActive = false;
+  const safeElapsedMs = Number.isFinite(elapsedMs) ? elapsedMs : 0;
   const creditedMs =
-    Math.min(MAX_FOREGROUND_TICK_SECONDS * 1000, Math.max(0, elapsedMs)) +
-    (next.subSecondRemainderMs ?? 0);
+    Math.min(MAX_FOREGROUND_TICK_SECONDS * 1000, Math.max(0, safeElapsedMs)) +
+    normalizeRemainderMs(next.subSecondRemainderMs);
   const wholeSeconds = Math.floor(creditedMs / 1000);
   // Carry the sub-second remainder instead of discarding it each tick.
+  // creditedMs < 6000 and wholeSeconds = floor(creditedMs / 1000), so the
+  // remainder always lands in [0, 1000).
   next.subSecondRemainderMs = creditedMs - wholeSeconds * 1000;
   for (let second = 0; second < wholeSeconds; second += 1) {
     tickSecond(next, now - (wholeSeconds - second - 1) * 1000);
@@ -604,8 +619,13 @@ export function grantOfflineRewards(state: GameState, now = Date.now()): {
   // Include the carried sub-second remainder so repeated short absences
   // accumulate instead of each discarding its fractional second. Time
   // spent not training banks nothing.
-  const elapsedMs = Math.max(0, now - anchor) + (state.training ? (state.subSecondRemainderMs ?? 0) : 0);
+  const elapsedMs =
+    Math.max(0, now - anchor) +
+    (state.training ? normalizeRemainderMs(state.subSecondRemainderMs) : 0);
   const seconds = Math.min(OFFLINE_CAP_SECONDS, Math.floor(elapsedMs / 1000));
+  // Below the cap, seconds = floor(elapsedMs / 1000), so the remainder is
+  // in [0, 1000) (fractional when the carried remainder was fractional).
+  // At/over the cap the remainder is dropped, never banked past 8 hours.
   next.subSecondRemainderMs =
     state.training && elapsedMs < OFFLINE_CAP_SECONDS * 1000
       ? elapsedMs - seconds * 1000
@@ -720,7 +740,14 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
     fail("時間異常紀錄不合法");
   if (d.clockAnomalyActive !== undefined && typeof d.clockAnomalyActive !== "boolean")
     fail("時間異常狀態不合法");
-  if (d.subSecondRemainderMs !== undefined && !isIntIn(d.subSecondRemainderMs, 0, 999))
+  // Fractional milliseconds are legitimate: foreground ticking is driven
+  // by performance.now(), whose deltas are fractional, so a save the game
+  // itself exported normally carries a fractional remainder. Accept any
+  // finite value in [0, 1000); reject negatives, >= 1000, and non-numbers.
+  if (
+    d.subSecondRemainderMs !== undefined &&
+    !(isFiniteNumber(d.subSecondRemainderMs) && d.subSecondRemainderMs >= 0 && d.subSecondRemainderMs < 1000)
+  )
     fail("時間餘額不合法");
 
   if (d.battle !== null) {
