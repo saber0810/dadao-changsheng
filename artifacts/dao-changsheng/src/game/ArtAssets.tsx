@@ -8,7 +8,7 @@ export const foxUrl = (level: number, reaction?: string | null) =>
 const MONSTERS = ["white-mane-wolf","black-eagle","blackgold-lion","goldhorn-serpent","blackgold-qilin","blackgold-panther","armored-bear","black-dragon"];
 export const monsterUrl = (stage: number, isBoss?: boolean) => ART[`monsters/${isBoss ? "blackgold-qilin" : MONSTERS[Math.abs(stage) % MONSTERS.length]}.webp`];
 export function HeroSprite({ action = "idle", className }: { action?: string; className?: string }) {
-  const frames = action === "victory" ? 8 : 4;
+  const frames = action === "hurt" || action === "victory" ? 4 : 8;
   const [f, setF] = useState(1);
   useEffect(() => {
     setF(1);
