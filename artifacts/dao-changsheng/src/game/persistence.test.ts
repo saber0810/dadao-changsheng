@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chooseNewerSave, CloudSaveQueue, isIosLike, shouldUseCopyBackup } from "./persistence.ts";
+import {
+  chooseNewerSave,
+  chooseNewestValidSave,
+  CloudSaveQueue,
+  isIosLike,
+  resolveAuthMerge,
+  shouldUseCopyBackup,
+  ThrottledCloudSaver,
+} from "./persistence.ts";
+import { createNewGame, deserializeSave } from "./engine.ts";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile";
@@ -66,4 +75,124 @@ test("cloud queue retries then reports failed without throwing", async () => {
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(attempts, 3);
   assert.equal(statuses.at(-1), "failed");
+});
+
+test("dual-slot recovery picks the newer valid slot, not the first valid one", () => {
+  const now = Date.now();
+  const older = { ...createNewGame("舊進度", "劍修", now - 60_000), lastSeenAt: now - 60_000 };
+  const newer = { ...createNewGame("新進度", "劍修", now - 1_000), lastSeenAt: now - 1_000 };
+  const parse = (raw: string) => deserializeSave(raw, now);
+  // Primary valid but stale, mirror valid and newer -> restore the mirror.
+  const restored = chooseNewestValidSave(
+    [JSON.stringify(older), JSON.stringify(newer)],
+    parse,
+  );
+  assert.equal(restored?.name, "新進度");
+  // Order does not matter.
+  assert.equal(
+    chooseNewestValidSave([JSON.stringify(newer), JSON.stringify(older)], parse)?.name,
+    "新進度",
+  );
+});
+
+test("dual-slot recovery survives one corrupt slot", () => {
+  const now = Date.now();
+  const good = { ...createNewGame("完好", "法修", now - 1_000), lastSeenAt: now - 1_000 };
+  const parse = (raw: string) => deserializeSave(raw, now);
+  assert.equal(chooseNewestValidSave(["{broken json", JSON.stringify(good)], parse)?.name, "完好");
+  assert.equal(chooseNewestValidSave([JSON.stringify(good), "{broken json"], parse)?.name, "完好");
+  // Valid JSON but illegal save (realm out of range) is also skipped.
+  const illegal = JSON.stringify({ ...good, realmIndex: 999 });
+  assert.equal(chooseNewestValidSave([illegal, JSON.stringify(good)], parse)?.name, "完好");
+  assert.equal(chooseNewestValidSave([null, null], parse), null);
+  assert.equal(chooseNewestValidSave(["{broken", illegal], parse), null);
+});
+
+test("throttled cloud saver: many state updates, one write per interval", async () => {
+  const writes: unknown[] = [];
+  let timerCb: (() => void) | null = null;
+  const saver = new ThrottledCloudSaver(
+    async (data) => { writes.push(data); },
+    () => {},
+    {
+      intervalMs: 15_000,
+      retryDelaysMs: [],
+      sleep: async () => {},
+      setTimer: (cb) => { timerCb = cb; return 1; },
+      clearTimer: () => { timerCb = null; },
+    },
+  );
+  for (let v = 1; v <= 100; v++) saver.schedule({ v });
+  assert.equal(writes.length, 0); // nothing written yet, timer armed once
+  assert.ok(timerCb);
+  timerCb!();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(writes, [{ v: 100 }]); // 100 updates -> a single write of the latest
+  assert.equal(saver.hasPending, false);
+  assert.equal(saver.status, "saved");
+});
+
+test("throttled cloud saver: critical flush writes immediately and cancels timer", async () => {
+  const writes: unknown[] = [];
+  let timerCb: (() => void) | null = null;
+  const saver = new ThrottledCloudSaver(
+    async (data) => { writes.push(data); },
+    () => {},
+    {
+      retryDelaysMs: [],
+      sleep: async () => {},
+      setTimer: (cb) => { timerCb = cb; return 1; },
+      clearTimer: () => { timerCb = null; },
+    },
+  );
+  saver.schedule({ v: 1 });
+  saver.flush({ v: 2, breakthrough: true });
+  assert.equal(timerCb, null);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(writes, [{ v: 2, breakthrough: true }]);
+});
+
+test("cloud failure retains the newest unsynced snapshot for later retry", async () => {
+  const writes: unknown[] = [];
+  let online = false;
+  const saver = new ThrottledCloudSaver(
+    async (data) => {
+      if (!online) throw new Error("offline");
+      writes.push(data);
+    },
+    () => {},
+    { retryDelaysMs: [1], sleep: async () => {} },
+  );
+  saver.flush({ v: 1 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(saver.status, "failed");
+  assert.equal(saver.hasPending, true); // latest snapshot not lost
+  online = true;
+  saver.flush(); // page-leave / next checkpoint retries the retained snapshot
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(writes, [{ v: 1 }]);
+  assert.equal(saver.hasPending, false);
+  assert.equal(saver.status, "saved");
+});
+
+test("auth merge: newer account save wins and memory is backed up", () => {
+  const memory = { lastSeenAt: 100, tag: "guest" };
+  const account = { lastSeenAt: 200, tag: "account" };
+  const result = resolveAuthMerge(memory, account);
+  assert.equal(result.winner, account);
+  assert.equal(result.source, "account");
+  assert.equal(result.backupMemory, true);
+});
+
+test("auth merge: guest progress newer or equal is never dropped", () => {
+  const memory = { lastSeenAt: 200, tag: "guest" };
+  const account = { lastSeenAt: 100, tag: "account" };
+  assert.equal(resolveAuthMerge(memory, account).winner, memory);
+  assert.equal(resolveAuthMerge(memory, account).backupMemory, false);
+  // Tie: account already holds the guest save; keep the in-memory copy.
+  const tied = { lastSeenAt: 200, tag: "account" };
+  assert.equal(resolveAuthMerge(memory, tied).winner, memory);
+  assert.equal(resolveAuthMerge(memory, null).winner, memory);
+  assert.equal(resolveAuthMerge(null, account).winner, account);
+  assert.equal(resolveAuthMerge(null, null).source, "none");
 });

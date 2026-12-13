@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/error-boundary";
 import GameUI from "./game/GameUI";
 import { advanceGame, applyAction, createNewGame, deserializeSave, grantOfflineRewards } from "./game/engine";
-import { chooseNewerSave, CloudSaveQueue, shouldUseCopyBackup } from "./game/persistence";
+import {
+  chooseNewerSave,
+  chooseNewestValidSave,
+  resolveAuthMerge,
+  shouldUseCopyBackup,
+  ThrottledCloudSaver,
+} from "./game/persistence";
 import type { CultivationPath, GameAction, GameState, GameView } from "./game/types";
 
 const SAVE_KEY = "dao-changsheng-save-v1";
@@ -20,8 +26,14 @@ interface PlaydropSdk {
     onResume(cb: () => void): () => void;
   };
   me: {
+    isLoggedIn: boolean;
+    userId: number | null;
+    username: string | null;
     appData: { data: Record<string, unknown> } | null;
     updateAppData(data: Record<string, unknown>): Promise<unknown>;
+    onAuthChange(
+      cb: (state: { isLoggedIn: boolean; userId: number | null; username: string | null }) => void,
+    ): () => void;
   };
 }
 
@@ -39,17 +51,26 @@ async function initPlaydropSdk(): Promise<PlaydropSdk | null> {
 }
 
 function readLocalSave(): GameState | null {
-  // Primary slot first, then the last-good mirror: a container that loses or
-  // corrupts one slot must not drop the player back to character creation.
-  for (const key of [SAVE_KEY, SAVE_BACKUP_KEY]) {
+  // Parse and validate both slots, then restore the newest valid one: the
+  // primary can be valid but stale while the mirror is newer, and either
+  // slot may be corrupt. Neither case may drop the player to creation.
+  const raws = [SAVE_KEY, SAVE_BACKUP_KEY].map((key) => {
     try {
-      const raw = window.localStorage.getItem(key);
-      if (raw) return deserializeSave(raw);
+      return window.localStorage.getItem(key);
     } catch {
-      // Try the next slot; unreadable primary is preserved below.
+      return null;
     }
+  });
+  return chooseNewestValidSave(raws, (raw) => deserializeSave(raw));
+}
+
+function readCloudSave(sdk: PlaydropSdk): GameState | null {
+  try {
+    const rawCloud = sdk.me.appData?.data?.save;
+    return rawCloud ? deserializeSave(JSON.stringify(rawCloud)) : null;
+  } catch {
+    return null; // Invalid cloud copy never replaces a valid local one.
   }
-  return null;
 }
 
 function writeLocalSave(state: GameState): boolean {
@@ -76,22 +97,29 @@ function GameApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [backupText, setBackupText] = useState<string | null>(null);
   const sdkRef = useRef<PlaydropSdk | null>(null);
-  const cloudQueueRef = useRef<CloudSaveQueue | null>(null);
+  const cloudSaverRef = useRef<ThrottledCloudSaver | null>(null);
+  const lastAuthUserIdRef = useRef<number | null>(null);
 
   const commit = useCallback((next: GameState) => {
     gameRef.current = next;
     setState(next);
   }, []);
 
-  // Persist synchronously (local slots + serialized cloud queue). Called on
-  // every state change and on pause/hide, so an iOS container unloading the
-  // page cannot lose progress that only lived in React state.
-  const persist = useCallback((next: GameState) => {
-    if (!writeLocalSave(next)) {
-      setNotice("瀏覽器未能儲存進度，請檢查儲存空間或匯出備份。");
-    }
-    cloudQueueRef.current?.enqueue({ save: next });
-  }, []);
+  // Local persistence is fast and synchronous on every state change, so an
+  // iOS container unloading the page cannot lose progress that only lived
+  // in React state. Cloud persistence is throttled (routine updates) or
+  // immediate (critical events / page-leave); per-second ticks must not
+  // become per-second appData writes.
+  const persist = useCallback(
+    (next: GameState, cloud: "schedule" | "immediate" = "schedule") => {
+      if (!writeLocalSave(next)) {
+        setNotice("瀏覽器未能儲存進度，請檢查儲存空間或匯出備份。");
+      }
+      if (cloud === "immediate") cloudSaverRef.current?.flush({ save: next });
+      else cloudSaverRef.current?.schedule({ save: next });
+    },
+    [],
+  );
 
   const lastTickMonoRef = useRef<number | null>(null);
   const settle = useCallback((): GameState | null => {
@@ -134,22 +162,25 @@ function GameApp() {
       sdkRef.current = sdk;
       let cloud: GameState | null = null;
       if (sdk) {
-        cloudQueueRef.current = new CloudSaveQueue(
-          (data) => sdk.me.updateAppData({ ...sdk.me.appData?.data, ...data }),
+        lastAuthUserIdRef.current = sdk.me.isLoggedIn ? sdk.me.userId : null;
+        cloudSaverRef.current = new ThrottledCloudSaver(
+          (data) => {
+            // PlayDrop guidance: never write progress outside the play
+            // phase. Throwing retains the snapshot for a later retry.
+            if (sdk.host.phase !== "play") {
+              return Promise.reject(new Error("phase_not_play"));
+            }
+            return sdk.me.updateAppData({ ...sdk.me.appData?.data, ...data });
+          },
           (status) => {
             if (status === "saved") setNotice("進度已儲存至雲端。");
             if (status === "failed") setNotice("雲端儲存失敗，進度仍保存在本機，將自動重試。");
           },
         );
-        try {
-          const rawCloud = sdk.me.appData?.data?.save;
-          if (rawCloud) cloud = deserializeSave(JSON.stringify(rawCloud));
-        } catch {
-          cloud = null; // Invalid cloud copy never replaces a valid local one.
-        }
+        cloud = readCloudSave(sdk);
         sdk.host.onPause(() => {
           const current = gameRef.current;
-          if (current) persist(settle() ?? current);
+          if (current) persist(settle() ?? current, "immediate");
         });
         sdk.host.onResume(() => {
           const next = settle();
@@ -164,6 +195,46 @@ function GameApp() {
         setState(result.state);
         setOfflineSummary(result.summary);
         persist(result.state);
+      }
+      if (sdk) {
+        // Guest -> account sign-in: the game keeps running, onAuthChange
+        // fires and sdk.me.appData becomes the account save (which already
+        // holds what was saved as a guest). Merge newest-valid-wins using
+        // the in-memory watermark before any tick bumps it; never drop
+        // guest progress, never overwrite a newer account save.
+        sdk.me.onAuthChange((auth) => {
+          if (!auth.isLoggedIn || auth.userId === null) return; // Keep playing as-is.
+          if (auth.userId === lastAuthUserIdRef.current) return;
+          lastAuthUserIdRef.current = auth.userId;
+          const memory = gameRef.current;
+          const merged = resolveAuthMerge(memory, readCloudSave(sdk));
+          if (!merged.winner) return;
+          if (merged.source === "account") {
+            if (memory && merged.backupMemory) {
+              try {
+                window.localStorage.setItem(
+                  `${SAVE_KEY}-pre-auth-backup`,
+                  JSON.stringify(memory),
+                );
+              } catch {
+                // Backup is best-effort; the account save still wins safely.
+              }
+            }
+            // Drop queued guest snapshots; the merged write below goes
+            // through the same serialized queue, so it lands last even if
+            // an older write is still in flight.
+            cloudSaverRef.current?.discardPending();
+            const result = grantOfflineRewards(merged.winner);
+            lastTickMonoRef.current = performance.now();
+            commit(result.state);
+            setOfflineSummary(result.summary);
+            persist(result.state, "immediate");
+            setNotice("已登入並載入帳號較新的進度；登入前進度已保留在本機備份。");
+          } else {
+            persist(merged.winner, "immediate");
+            setNotice("已登入，訪客進度已合併至帳號雲端存檔。");
+          }
+        });
       }
       setReady(true);
       sdk?.host.ready();
@@ -184,8 +255,10 @@ function GameApp() {
       if (next) commit(next);
     }, 1_000);
     const flush = () => {
+      // Best effort only: the async cloud write may not finish before
+      // unload, so the synchronous local save above is the guarantee.
       const current = gameRef.current;
-      if (current) persist(settle() ?? current);
+      if (current) persist(settle() ?? current, "immediate");
     };
     const onVisible = () => {
       if (document.hidden) { flush(); return; }
@@ -213,7 +286,7 @@ function GameApp() {
       setOfflineSummary(null);
       setView("cultivation");
       commit(next);
-      persist(next);
+      persist(next, "immediate");
     },
     [commit, persist],
   );
@@ -224,9 +297,13 @@ function GameApp() {
       if (!current) return;
       const now = Date.now();
       const upToDate = settle() ?? current;
-      commit(applyAction(upToDate, action, now));
+      const next = applyAction(upToDate, action, now);
+      commit(next);
+      // Breakthrough is a checkpoint: sync to cloud immediately instead
+      // of waiting for the routine throttle interval.
+      if (next.realmIndex > upToDate.realmIndex) persist(next, "immediate");
     },
-    [commit, settle],
+    [commit, persist, settle],
   );
 
   const onExport = useCallback(() => {
@@ -278,7 +355,7 @@ function GameApp() {
         lastTickMonoRef.current = performance.now();
         const result = grantOfflineRewards(imported, now);
         commit(result.state);
-        persist(result.state);
+        persist(result.state, "immediate");
         setOfflineSummary(result.summary);
         setView("cultivation");
         setNotice("備份已還原，原有進度已由匯入檔取代。");

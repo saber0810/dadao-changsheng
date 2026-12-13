@@ -105,3 +105,23 @@
   負數/1000/非數值拒絕、0 與 999.999 接受、舊版無欄位存檔可匯入。
 - 測試 24/24 通過；typecheck 通過；build 通過（PORT/BASE_PATH）。
 - main 未修改，等待 ChatGPT 第二輪驗收。
+
+## iOS 備份/雲存檔分支 P1 補強（fix/ios-backup-cloud-save）
+
+- 雙槽恢復：readLocalSave 兩槽分別解析驗證，依 lastSeenAt 選較新合法
+  （chooseNewestValidSave）；主槽有效但較舊、備援較新時恢復備援，
+  任一槽損毀另一槽仍可恢復。
+- 雲端寫入節流：local 每秒同步，cloud 以 ThrottledCloudSaver 節流
+  （例行 15 秒一次、只寫最新快照）；突破/創角/匯入/登入合併與
+  pagehide/pause 立即 flush（盡力而為，非同步寫入不保證卸載前完成，
+  本機存檔為準）；寫入失敗保留最新待同步快照供後續重試；
+  非 play phase 不寫入（PlayDrop 官方指引），快照保留重試。
+- 登入狀態變更：依 PlayDrop 官方 SDK 規格接 sdk.me.onAuthChange；
+  訪客登入後 appData 成為帳號存檔，以 tick 前的記憶體 lastSeenAt
+  與帳號存檔比新合併（resolveAuthMerge）：帳號較新則載入帳號進度、
+  登入前進度備份至本機 pre-auth 槽、丟棄排隊中的訪客快照；
+  訪客較新或相同則保留訪客進度並立即同步至帳號（保留 appData
+  其他欄位）。登出不清除進度；同一帳號重複事件忽略。
+- 新增測試 7 項（雙槽比新/損毀、節流大量更新一次寫入、關鍵 flush、
+  失敗保留重試、auth 合併兩向），共 36/36 通過；typecheck/build 通過。
+- main 未修改；iOS 尚未驗收，須 Preview 重新部署後實機測試。
