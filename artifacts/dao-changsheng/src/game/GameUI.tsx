@@ -6,6 +6,7 @@ import {
   Swords, Upload, UserRound, WandSparkles, X, Zap,
 } from "lucide-react";
 import { getBreakthroughRequirement, getRealmName } from "./engine";
+import { deriveBattlePresentation } from "./battlePresentation";
 import type { GameUIProps, GameView, CultivationPath, GameAction, GameItem, GameState } from "./types";
 import { InkBeast, InkCultivator } from "./InkArt";
 import "./GameUI.css";
@@ -173,9 +174,9 @@ export function GameUI(props: GameUIProps) {
   const logItems = state.log.slice(0, 8);
   const action = (a: GameAction) => onAction(a);
   const combatStyle = state.path === "劍修" ? "sword" : state.path === "法修" ? "spell" : "body";
-  const recentSkill = state.skills.some((skill) =>
-    state.log[0]?.text.startsWith(skill.name) && Date.now() - state.log[0].time < 1_250
-  );
+  // P1: all battle animation phases derive from real engine events/state.
+  const battleFx = deriveBattlePresentation(state, Date.now());
+  const recentSkill = battleFx.phase === "skill";
 
   const renderCultivation = () => <div className="g-page">
     <SectionHeader index="壹" title="靜室修行" sub="心神歸一，吐納天地靈息。" />
@@ -214,19 +215,38 @@ export function GameUI(props: GameUIProps) {
 
   const renderBattle = () => <div className="g-page">
     <SectionHeader index="貳" title="山門歷練" sub="刀光劍影間，磨礪道心與本領。" />
-    {state.battle ? <div className={`battle-arena ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} ${state.log[0]?.kind === "battle" && Date.now() - state.log[0].time < 1_100 ? "combat-impact" : ""}`}>
+    {state.battle ? <div className={`battle-arena ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} phase-${battleFx.phase} ${battleFx.chargeWarning ? "enemy-charging" : ""}`} data-testid="battle-arena" data-phase={battleFx.phase}>
       <div className="arena-top"><span className="g-kicker">{state.battle.isBoss ? "境界試煉 · 首領" : "山野妖物"}</span><span className="arena-location"><Mountain size={14} /> 青岫山脈</span></div>
-      <div key={state.log[0]?.id ?? "idle"} className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true" /><div className="duel">
-        <div className="combatant player-combatant"><div className="combat-sigil player-sigil"><InkCultivator path={state.path} className="combatant-ink-player" /></div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
+      {battleFx.chargeWarning && <div className="charge-warning" role="status" data-testid="charge-warning"><Zap size={14} />{battleFx.chargeIsBoss ? "妖王蓄力，下一擊將至！" : `${state.battle.name}蓄力，下一擊將至！`}</div>}
+      {battleFx.phase === "retreat" && <div className="retreat-banner" role="status" data-testid="retreat-banner">暫退安全處，氣血回復，試煉未失敗。</div>}
+      <div key={battleFx.latestEvent?.id ?? "idle"} className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true" /><div className="duel">
+        <div className={`combatant player-combatant ${battleFx.phase === "enemy-strike" ? "is-hurt" : ""} ${battleFx.phase === "player-strike" || battleFx.phase === "skill" ? "is-attacking" : ""}`}><div className="combat-sigil player-sigil"><InkCultivator path={state.path} className="combatant-ink-player" />{battleFx.playerDamage !== null && <span key={battleFx.latestEvent?.id} className="damage-float hurt-float" data-testid="player-damage">-{battleFx.playerDamage}</span>}</div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
         <div className="versus-mark">VS</div>
-        <div className="combatant enemy-combatant"><div className="combat-sigil enemy-sigil"><InkBeast className="combatant-ink-beast" /></div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
+        <div className={`combatant enemy-combatant ${battleFx.phase === "player-strike" || battleFx.phase === "skill" ? "is-hurt" : ""} ${battleFx.phase === "enemy-strike" ? "is-attacking" : ""} ${battleFx.phase === "spawn" ? "is-spawning" : ""}`}><div className="combat-sigil enemy-sigil"><InkBeast className="combatant-ink-beast" />{battleFx.enemyDamage !== null && <span key={battleFx.latestEvent?.id} className={`damage-float ${battleFx.phase === "skill" ? "skill-float" : ""}`} data-testid="enemy-damage">-{battleFx.enemyDamage}</span>}</div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
       </div>
+      {battleFx.phase === "skill" && battleFx.skillName && <div className="skill-cast-banner" role="status" data-testid="skill-cast">{battleFx.skillName}</div>}
       <div className="enemy-stats"><span><Sword size={14} /> 攻擊 {state.battle.attack}</span><span><Shield size={14} /> 防禦 {state.battle.defense}</span><span><Heart size={14} /> {state.battle.hp} / {state.battle.maxHp}</span></div>
       <div className="arena-actions">
         <div><span className={`status-dot ${state.autoBattle ? "is-on" : ""}`} /><b>{state.autoBattle ? "自動迎戰中" : "自動迎戰已停"}</b></div>
         <ActionButton onClick={() => action({ type: "battle.toggle" })} kind={state.autoBattle ? "quiet" : "primary"} data-testid="button-toggle-autobattle">{state.autoBattle ? "停止自動迎戰" : "開啟自動迎戰"}</ActionButton>
       </div>
        {state.battle.isBoss && <div className="boss-milestone"><span>山域試煉里程</span><b>第 {state.stage + 1} 階</b></div>}
+    </div> : (battleFx.phase === "victory" || battleFx.phase === "boss-victory") ? <div className={`battle-arena victory-arena ${battleFx.isBossVictory ? "boss-victory-arena" : ""}`} data-testid="victory-arena" data-phase={battleFx.phase}>
+      <div className="victory-scene" aria-hidden="true"><InkBeast className="victory-beast" /><span className="victory-rays" /><span className="victory-seal">{battleFx.isBossVictory ? "誅" : "勝"}</span></div>
+      <h2>{battleFx.isBossVictory ? `妖王${battleFx.victoryEnemyName ?? ""}已伏誅` : `${battleFx.victoryEnemyName ?? "妖獸"}落敗`}</h2>
+      <p>{battleFx.isBossVictory ? `第 ${state.stage} 階試煉完成，山域重歸清明。` : "戰鬥勝利，山風拂過衣袂。"}</p>
+      {battleFx.reward && <div className="reward-panel" data-testid="reward-panel">
+        <span>修為 <b>+{battleFx.reward.cultivation}</b></span>
+        <span>靈石 <b>+{battleFx.reward.stones}</b></span>
+        {battleFx.reward.itemName && <span className="reward-item">{battleFx.reward.itemRarity}法器 <b>「{battleFx.reward.itemName}」</b></span>}
+      </div>}
+      {battleFx.nextEnemyIn !== null
+        ? <div className="next-enemy-note" role="status" data-testid="next-enemy">下一敵將至：第 {battleFx.nextStage} 階{battleFx.nextIsBoss ? "（妖王）" : ""} · {battleFx.nextEnemyIn} 秒後迎戰</div>
+        : <ActionButton onClick={() => action({ type: "battle.start" })} data-testid="button-start-battle"><Swords size={16} /> 再尋敵切磋</ActionButton>}
+    </div> : battleFx.phase === "next-enemy" ? <div className="g-empty battle-empty next-enemy-panel" data-testid="next-enemy-panel">
+      <div className="empty-mark"><Swords /></div><h2>下一敵將至</h2>
+      <p>第 {battleFx.nextStage} 階{battleFx.nextIsBoss ? "妖王" : "妖獸"}氣息漸近，{battleFx.nextEnemyIn} 秒後迎戰。</p>
+      <ActionButton onClick={() => action({ type: "battle.toggle" })} kind="quiet" data-testid="button-toggle-autobattle">停止自動迎戰</ActionButton>
     </div> : <div className="g-empty battle-empty"><div className="empty-mark"><Swords /></div><h2>山野暫無妖物</h2><p>此刻風平浪靜，歇息片刻，或前往遊歷尋訪機緣。</p><ActionButton onClick={() => action({ type: "battle.start" })} data-testid="button-start-battle"><Swords size={16} /> 尋敵切磋</ActionButton><button className="text-link" onClick={() => onNavigate("adventure")}>前往遊歷 <ChevronRight size={15} /></button></div>}
     <div className="g-main-grid battle-lower">
       <Panel title="心法招式" eyebrow="戰鬥技藝"><p className="g-prose">施展招式需要等待冷卻。把握時機，讓每一道術法都不落空。</p>

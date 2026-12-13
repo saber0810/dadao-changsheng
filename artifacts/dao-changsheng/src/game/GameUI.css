@@ -809,3 +809,143 @@
   .breakthrough-vision > i, .breakthrough-vision > b { animation: none !important; }
   .breakthrough-scene .breakthrough-vision { opacity: 0 !important; }
 }
+
+/* P1: complete battle animation phases. Decorative only; every phase is
+   derived from real engine events (battlePresentation.ts). */
+.charge-warning {
+  position: relative; z-index: 2; display: flex; align-items: center; gap: 6px;
+  margin: 10px auto 0; width: fit-content; max-width: 100%;
+  padding: 5px 12px; border: 1px solid rgba(174,105,75,.65); border-radius: 999px;
+  background: rgba(248,238,226,.92); color: #8a4b2d; font-size: 12px; font-weight: 600;
+  animation: charge-pulse .5s ease-in-out infinite alternate;
+}
+.retreat-banner {
+  position: relative; z-index: 2; margin: 10px auto 0; width: fit-content; max-width: 100%;
+  padding: 5px 12px; border: 1px solid #b9bfae; border-radius: 999px;
+  background: rgba(240,243,233,.92); color: #55604c; font-size: 12px;
+}
+.enemy-charging .enemy-sigil { animation: beast-charge .5s ease-in-out infinite alternate; }
+.enemy-charging .combatant-ink-beast { filter: drop-shadow(0 0 7px rgba(174,105,75,.75)); }
+.combatant.is-attacking .combat-sigil { animation: combatant-lunge .45s cubic-bezier(.2,.7,.3,1); }
+.enemy-combatant.is-attacking .combat-sigil { animation-name: beast-lunge; }
+.combatant.is-hurt .combat-sigil { animation: ink-hit-shake .42s ease-out; }
+.combatant.is-hurt .combat-sigil::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 76px; height: 76px;
+  margin: -38px 0 0 -38px; border: 2px solid rgba(174,105,75,.65); border-radius: 50%;
+  animation: ink-impact-ring .55s ease-out both; pointer-events: none;
+}
+.player-combatant.is-hurt .combat-sigil::after { border-color: rgba(160,70,60,.6); }
+.enemy-combatant.is-spawning .combat-sigil { animation: beast-spawn .7s cubic-bezier(.2,.7,.3,1) both; }
+.damage-float {
+  position: absolute; left: 50%; top: -6px; z-index: 3; pointer-events: none;
+  transform: translateX(-50%); font: 700 17px var(--serif); color: #a05a35;
+  text-shadow: 0 1px 0 rgba(250,246,235,.9);
+  animation: damage-rise .95s ease-out both; white-space: nowrap;
+}
+.damage-float.hurt-float { color: #9c4038; }
+.damage-float.skill-float { font-size: 21px; color: #7c5a1e; }
+.skill-cast-banner {
+  position: relative; z-index: 2; margin: 8px auto 0; width: fit-content; max-width: 100%;
+  padding: 4px 16px; border: 1px solid rgba(150,124,72,.6); border-radius: 999px;
+  background: rgba(250,244,226,.94); color: #6d5426; font: 600 14px var(--serif);
+  letter-spacing: .35em; text-indent: .35em;
+  animation: skill-banner-in .8s ease-out both;
+}
+.victory-arena { text-align: center; }
+.victory-scene { position: relative; height: 108px; display: grid; place-items: center; }
+.victory-beast { width: 92px; height: 82px; animation: beast-death 1.6s ease-out both; }
+.victory-rays {
+  position: absolute; left: 50%; top: 50%; width: 190px; height: 190px;
+  margin: -95px 0 0 -95px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(226,204,151,.5), rgba(226,204,151,.12) 45%, transparent 70%);
+  animation: victory-glow 1.8s ease-out both;
+}
+.victory-seal {
+  position: absolute; right: calc(50% - 86px); top: 6px;
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border: 2px solid #a05a35; border-radius: 6px; color: #a05a35;
+  font: 700 20px var(--serif); background: rgba(250,244,232,.85);
+  animation: victory-seal-in .7s .25s cubic-bezier(.2,.7,.3,1) both;
+}
+.boss-victory-arena { border-color: #c89d83; background: linear-gradient(130deg,#f2e7d8,#f6f0e2); }
+.boss-victory-arena .victory-seal { border-color: #8a3b2e; color: #8a3b2e; width: 46px; height: 46px; font-size: 24px; }
+.victory-arena h2 { margin: 4px 0 6px; font: 600 20px var(--serif); }
+.victory-arena p { margin: 0 0 12px; color: #6c6f63; font-size: 13px; }
+.reward-panel {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;
+  margin: 0 auto 14px; width: fit-content; max-width: 100%;
+  padding: 10px 18px; border: 1px solid #d8cfae; border-radius: 10px;
+  background: rgba(252,248,236,.92); font-size: 13px; color: #5c5a4c;
+  animation: reward-in .6s .35s ease-out both;
+}
+.reward-panel b { color: #7c5a1e; }
+.reward-item { color: #8a4b2d; }
+.next-enemy-note { font-size: 13px; color: #6c6f63; animation: charge-pulse .8s ease-in-out infinite alternate; }
+.next-enemy-panel h2 { animation: charge-pulse .8s ease-in-out infinite alternate; }
+@keyframes charge-pulse { from { opacity: .72; } to { opacity: 1; } }
+@keyframes beast-charge {
+  from { transform: translateX(0) scale(1); }
+  to { transform: translateX(-5px) scale(1.07); }
+}
+@keyframes combatant-lunge {
+  0%, 100% { transform: translateX(0); }
+  35% { transform: translateX(16px) rotate(2deg); }
+  60% { transform: translateX(10px); }
+}
+@keyframes beast-lunge {
+  0%, 100% { transform: translateX(0); }
+  35% { transform: translateX(-18px) scale(1.08); }
+  60% { transform: translateX(-9px); }
+}
+@keyframes beast-spawn {
+  0% { opacity: .1; transform: translateY(14px) scale(.7); filter: blur(3px); }
+  65% { opacity: 1; transform: translateY(-3px) scale(1.05); filter: blur(0); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes damage-rise {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); }
+  22% { opacity: 1; transform: translate(-50%, 0) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
+}
+@keyframes skill-banner-in {
+  0% { opacity: 0; transform: translateY(6px) scale(.92); }
+  30% { opacity: 1; transform: translateY(0) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes beast-death {
+  0% { opacity: 1; transform: translateY(0) rotate(0); filter: none; }
+  45% { opacity: .75; transform: translateY(6px) rotate(-6deg); filter: blur(1px); }
+  100% { opacity: .22; transform: translateY(16px) rotate(-11deg) scale(.94); filter: blur(2.5px) grayscale(.6); }
+}
+@keyframes victory-glow {
+  0% { opacity: 0; transform: scale(.5); }
+  35% { opacity: 1; }
+  100% { opacity: .55; transform: scale(1.15); }
+}
+@keyframes victory-seal-in {
+  0% { opacity: 0; transform: scale(1.9) rotate(-14deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+}
+@keyframes reward-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 680px) {
+  .damage-float { font-size: 15px; }
+  .damage-float.skill-float { font-size: 18px; }
+  .victory-scene { height: 92px; }
+  .victory-beast { width: 76px; height: 68px; }
+  .victory-seal { right: calc(50% - 72px); }
+  .reward-panel { gap: 6px 12px; padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .charge-warning, .enemy-charging .enemy-sigil, .combatant.is-attacking .combat-sigil,
+  .combatant.is-hurt .combat-sigil, .enemy-combatant.is-spawning .combat-sigil,
+  .damage-float, .skill-cast-banner, .victory-beast, .victory-rays, .victory-seal,
+  .reward-panel, .next-enemy-note, .next-enemy-panel h2 {
+    animation: none !important;
+  }
+  .combatant.is-hurt .combat-sigil::after { display: none; }
+  .damage-float { opacity: 1; }
+  .victory-beast { opacity: .35; }
+}
