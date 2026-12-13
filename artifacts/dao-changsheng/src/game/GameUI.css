@@ -529,3 +529,53 @@
     bottom: 0;
   }
 }
+
+.restore-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(17, 28, 24, .62);
+}
+.restore-dialog {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(82dvh, 720px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 25px 20px 20px;
+  border: 1px solid #c9a45c;
+  border-radius: 14px;
+  color: #27332f;
+  background: #f8f6ed;
+  box-shadow: 0 18px 50px rgba(0,0,0,.35);
+}
+.restore-dialog h2 { margin: 8px 0; font: 600 21px var(--serif); }
+.restore-dialog p { font: 12px/1.8 var(--serif); color: #59645d; }
+.restore-dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  box-sizing: border-box;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #c9c4b5;
+  border-radius: 6px;
+  color: #27332f;
+  background: #fffdf7;
+  font: 11px/1.5 ui-monospace, monospace;
+  resize: vertical;
+}
+.restore-close { position: absolute; top: 12px; right: 12px; border: 0; background: transparent; padding: 7px; }
+.restore-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.restore-actions button { min-height: 44px; padding: 8px 14px; border: 1px solid #b7c6bb; background: #edf1e8; color: #2b5048; }
+.restore-actions button:last-child { color: #fff; border-color: #2b5048; background: #2b5048; }
+.restore-actions button:disabled { opacity: .45; }
+.g-mobile-actions { display: flex; gap: 7px; }
+@media (max-width: 680px) {
+  .g-mobile-actions button { min-height: 38px; }
+  .restore-overlay { align-items: end; padding: 10px; }
+  .restore-dialog { max-height: 86dvh; padding: 24px 16px 16px; }
+}
