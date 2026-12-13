@@ -11,7 +11,7 @@ import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation
 import { deriveAdventurePresentation } from "./adventurePresentation";
 import { deriveCompanionPresentation } from "./companionPresentation";
 import type { GameUIProps, GameView, CultivationPath, GameAction, GameItem, GameState } from "./types";
-import { FoxSprite, HeroSprite, MonsterSprite, SceneArt, SkillEffect, heroActionForPhase } from "./ArtAssets";
+import { HeroSprite, foxUrl, heroActionForPhase, monsterUrl, sceneUrl } from "./ArtAssets";
 import "./GameUI.css";
 
 const views: Array<{ id: GameView; label: string; icon: typeof Mountain }> = [
@@ -192,7 +192,7 @@ export function GameUI(props: GameUIProps) {
   const renderCultivation = () => <div className="g-page">
     <SectionHeader index="壹" title="靜室修行" sub="心神歸一，吐納天地靈息。" />
     <div className="g-hero-panel">
-      <div className={`mountain-art p7-scene cult-phase-${cultFx.phase} ${breakthroughSuccess ? "breakthrough-scene" : ""}`} data-testid="cultivation-scene" data-phase={cultFx.phase}><SceneArt kind={breakthroughSuccess ? "breakthrough" : "cultivation"} /><HeroSprite action={breakthroughSuccess?"victory":"idle"} className="cultivator-illustration p7-hero" /></div>
+      <div className={`mountain-art p7-scene cult-phase-${cultFx.phase} ${breakthroughSuccess ? "breakthrough-scene" : ""}`} style={{backgroundImage:`url(${sceneUrl(breakthroughSuccess?"breakthrough":"cultivation")})`}} data-testid="cultivation-scene" data-phase={cultFx.phase}><HeroSprite action={breakthroughSuccess?"victory":"idle"} className="cultivator-illustration p7-hero" /></div>
       <div className="hero-summary">
         <div className="g-kicker">道友 · 靈根：{state.spiritRoot}</div>
         <h2>{state.name}<small> · {state.path}</small></h2>
@@ -228,14 +228,14 @@ export function GameUI(props: GameUIProps) {
 
   const renderBattle = () => <div className="g-page">
     <SectionHeader index="貳" title="山門歷練" sub="刀光劍影間，磨礪道心與本領。" />
-    {state.battle ? <div className={`battle-arena p7-scene ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} phase-${battleFx.phase} ${battleFx.chargeWarning ? "enemy-charging" : ""}`} data-testid="battle-arena" data-phase={battleFx.phase}>
-      <SceneArt kind="battle" /><div className="arena-top"><span className="g-kicker">{state.battle.isBoss ? "境界試煉 · 首領" : "山野妖物"}</span><span className="arena-location"><Mountain size={14} /> 青岫山脈</span></div>
+    {state.battle ? <div className={`battle-arena p7-scene ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} phase-${battleFx.phase} ${battleFx.chargeWarning ? "enemy-charging" : ""}`} style={{backgroundImage:`url(${sceneUrl("battle")})`}} data-testid="battle-arena" data-phase={battleFx.phase}>
+      <div className="arena-top"><span className="g-kicker">{state.battle.isBoss ? "境界試煉 · 首領" : "山野妖物"}</span><span className="arena-location"><Mountain size={14} /> 青岫山脈</span></div>
       {battleFx.chargeWarning && <div className="charge-warning" role="status" data-testid="charge-warning"><Zap size={14} />{battleFx.chargeIsBoss ? "妖王蓄力，下一擊將至！" : `${state.battle.name}蓄力，下一擊將至！`}</div>}
       {battleFx.phase === "retreat" && <div className="retreat-banner" role="status" data-testid="retreat-banner">暫退安全處，氣血回復，試煉未失敗。</div>}
-      <div key={battleFx.latestEvent?.id ?? "idle"} className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true"><SkillEffect kind={combatStyle === "sword" ? "sword" : combatStyle === "spell" ? "spell" : "impact"} /></div><div className="duel">
+      <div key={battleFx.latestEvent?.id ?? "idle"} className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true"></div><div className="duel">
         <div className={`combatant player-combatant ${battleFx.phase === "enemy-strike" ? "is-hurt" : ""} ${battleFx.phase === "player-strike" || battleFx.phase === "skill" ? "is-attacking" : ""}`}><div className="combat-sigil player-sigil"><HeroSprite action={heroActionForPhase(battleFx.phase)} className="combatant-ink-player p7-hero" />{battleFx.playerDamage !== null && <span key={battleFx.latestEvent?.id} className="damage-float hurt-float" data-testid="player-damage">-{battleFx.playerDamage}</span>}</div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
         <div className="versus-mark">VS</div>
-        <div className={`combatant enemy-combatant ${battleFx.phase === "player-strike" || battleFx.phase === "skill" ? "is-hurt" : ""} ${battleFx.phase === "enemy-strike" ? "is-attacking" : ""} ${battleFx.phase === "spawn" ? "is-spawning" : ""}`}><div className="combat-sigil enemy-sigil"><MonsterSprite stage={state.stage} isBoss={state.battle.isBoss} />{battleFx.enemyDamage !== null && <span key={battleFx.latestEvent?.id} className={`damage-float ${battleFx.phase === "skill" ? "skill-float" : ""}`} data-testid="enemy-damage">-{battleFx.enemyDamage}</span>}</div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
+        <div className={`combatant enemy-combatant ${battleFx.phase === "player-strike" || battleFx.phase === "skill" ? "is-hurt" : ""} ${battleFx.phase === "enemy-strike" ? "is-attacking" : ""} ${battleFx.phase === "spawn" ? "is-spawning" : ""}`}><div className="combat-sigil enemy-sigil"><img className="combatant-ink-beast p7-monster" src={monsterUrl(state.stage, state.battle.isBoss)} alt="黑金妖獸" draggable={false} />{battleFx.enemyDamage !== null && <span key={battleFx.latestEvent?.id} className={`damage-float ${battleFx.phase === "skill" ? "skill-float" : ""}`} data-testid="enemy-damage">-{battleFx.enemyDamage}</span>}</div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
       </div>
       {battleFx.phase === "skill" && battleFx.skillName && <div className="skill-cast-banner" role="status" data-testid="skill-cast">{battleFx.skillName}</div>}
       <div className="enemy-stats"><span><Sword size={14} /> 攻擊 {state.battle.attack}</span><span><Shield size={14} /> 防禦 {state.battle.defense}</span><span><Heart size={14} /> {state.battle.hp} / {state.battle.maxHp}</span></div>
@@ -244,8 +244,8 @@ export function GameUI(props: GameUIProps) {
         <ActionButton onClick={() => action({ type: "battle.toggle" })} kind={state.autoBattle ? "quiet" : "primary"} data-testid="button-toggle-autobattle">{state.autoBattle ? "停止自動迎戰" : "開啟自動迎戰"}</ActionButton>
       </div>
        {state.battle.isBoss && <div className="boss-milestone"><span>山域試煉里程</span><b>第 {state.stage + 1} 階</b></div>}
-    </div> : (battleFx.phase === "victory" || battleFx.phase === "boss-victory") ? <div className={`battle-arena victory-arena p7-scene ${battleFx.isBossVictory ? "boss-victory-arena" : ""}`} data-testid="victory-arena" data-phase={battleFx.phase}>
-      <SceneArt kind="battle" /><div className="victory-scene" aria-hidden="true"><HeroSprite action="victory" className="victory-beast p7-hero" /><span className="victory-rays" /><span className="victory-seal">{battleFx.isBossVictory ? "誅" : "勝"}</span></div>
+    </div> : (battleFx.phase === "victory" || battleFx.phase === "boss-victory") ? <div className={`battle-arena victory-arena p7-scene ${battleFx.isBossVictory ? "boss-victory-arena" : ""}`} style={{backgroundImage:`url(${sceneUrl("battle")})`}} data-testid="victory-arena" data-phase={battleFx.phase}>
+      <div className="victory-scene" aria-hidden="true"><HeroSprite action="victory" className="victory-beast p7-hero" /><span className="victory-rays" /><span className="victory-seal">{battleFx.isBossVictory ? "誅" : "勝"}</span></div>
       <h2>{battleFx.isBossVictory ? `妖王${battleFx.victoryEnemyName ?? ""}已伏誅` : `${battleFx.victoryEnemyName ?? "妖獸"}落敗`}</h2>
       <p>{battleFx.isBossVictory ? `第 ${state.stage} 階試煉完成，山域重歸清明。` : "戰鬥勝利，山風拂過衣袂。"}</p>
       {battleFx.reward && <div className="reward-panel" data-testid="reward-panel">
@@ -291,7 +291,7 @@ export function GameUI(props: GameUIProps) {
     <SectionHeader index="肆" title="雲遊四方" sub="離開洞府，山川湖海自有奇遇。" />
     <div className={`adventure-scene adv-cat-${advFx.category} ${advFx.justHappened ? "adv-just-happened" : ""}`} data-testid="adventure-scene" data-category={advFx.category} data-event={advFx.latest?.title ?? ""}>
       <div className="adventure-ink p7-scene" >
-        <SceneArt kind={advFx.latest?.title === "靈泉悟道" ? "spirit-spring" : advFx.latest?.title === "石壁遺藏" ? "stone-wall" : advFx.latest?.title === "妖獸突襲" ? "monster-encounter" : "forest"} />
+        
         {advFx.latest && <span key={advFx.eventId ?? advFx.latest.title} className="adv-event-motif" aria-hidden="true">{advFx.latest.seal}</span>}
       </div>
       <div className="adventure-caption"><span className="g-kicker">今日行腳 · 山野一隅</span><h2>青岫山脈</h2><p>雲霧繞峰，古木含靈。每次探訪，皆可能遇見不同的人事與機緣。</p>
@@ -309,7 +309,7 @@ export function GameUI(props: GameUIProps) {
   const renderCompanion = () => <div className="g-page">
     <SectionHeader index="伍" title="靈狐相伴" sub="山中有靈，與你同行的日子也有了回響。" />
     <div className={`fox-sanctuary fox-level-${foxFx.level} ${foxFx.reaction ? `fox-reacting fox-reaction-${foxFx.reaction}` : ""}`} data-testid="fox-sanctuary" data-level={foxFx.level} data-reaction={foxFx.reaction ?? "idle"}>
-      <div className="fox-art p7-fox-wrap p7-scene" ><SceneArt kind="forest" /><FoxSprite level={foxFx.level} reaction={foxFx.reaction} />{foxFx.reaction && <div key={foxFx.eventId ?? foxFx.reaction} className="fox-hearts"><Heart size={15} /><Heart size={11} /><Heart size={13} /></div>}</div>
+      <div className="fox-art p7-fox-wrap p7-scene" style={{backgroundImage:`url(${sceneUrl("forest")})`}}><img className="p7-fox" src={foxUrl(foxFx.level, foxFx.reaction)} alt="九尾靈狐" draggable={false} />{foxFx.reaction && <div key={foxFx.eventId ?? foxFx.reaction} className="fox-hearts"><Heart size={15} /><Heart size={11} /><Heart size={13} /></div>}</div>
       <div className="fox-details"><div className="g-kicker">同行靈獸 · 第 {foxFx.level} 階</div><h2>{state.companion.name}</h2><p>一尾靈狐在山間與你結緣。日久相伴，牠也漸漸將你視作歸處。</p>
         <Meter label="親密情意" value={state.companion.affection} max={100} tone="red" />
         <div className="affection-caption"><Heart size={14} /> {foxFx.tierLabel}</div>
