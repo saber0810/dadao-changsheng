@@ -683,3 +683,80 @@
   }
   .combat-impact .enemy-sigil::after { display: none; }
 }
+
+
+/* M2: cultivation-path combat language. Effects are decorative only and never alter damage or timing. */
+.battle-arena { isolation: isolate; }
+.battle-arena .skill-visual {
+  position: absolute;
+  z-index: 0;
+  inset: 20% 18%;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.72);
+}
+.battle-arena .duel,
+.battle-arena .arena-top,
+.battle-arena .enemy-stats,
+.battle-arena .arena-actions,
+.battle-arena .boss-milestone { position: relative; z-index: 1; }
+.skill-visual::before,
+.skill-visual::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(38vw, 230px);
+  height: 2px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: 0;
+}
+.skill-visual.is-active { animation: skill-flash .72s ease-out both; }
+.skill-sword::before {
+  height: 3px;
+  width: min(48vw, 300px);
+  background: linear-gradient(90deg, transparent, rgba(238,244,224,.15), #f7f0d8, rgba(183,202,184,.7), transparent);
+  box-shadow: 0 0 13px rgba(218,231,205,.8);
+  transform: translate(-50%, -50%) rotate(-22deg);
+  animation: sword-arc .58s ease-out both;
+}
+.skill-sword::after {
+  width: min(44vw, 260px); height: min(44vw, 260px);
+  border: 1px solid rgba(190,210,185,.55);
+  border-left-color: transparent; border-bottom-color: transparent;
+  border-radius: 50%; animation: sword-ring .58s ease-out both;
+}
+.skill-spell::before {
+  width: min(27vw, 170px); height: min(27vw, 170px);
+  border: 2px solid rgba(128,169,184,.78);
+  border-radius: 50%; box-shadow: 0 0 24px rgba(124,176,192,.45), inset 0 0 18px rgba(124,176,192,.3);
+  animation: spell-sigil .72s ease-out both;
+}
+.skill-spell::after {
+  width: min(36vw, 220px); height: min(36vw, 220px);
+  background: radial-gradient(circle, rgba(186,214,207,.34), rgba(135,173,183,.12) 42%, transparent 70%);
+  animation: spell-bloom .72s ease-out both;
+}
+.skill-body::before {
+  width: min(33vw, 200px); height: min(33vw, 200px);
+  border: 5px solid rgba(173,132,91,.52); border-top-color: transparent;
+  border-radius: 50%; animation: body-impact .46s cubic-bezier(.2,.7,.3,1) both;
+}
+.skill-body::after {
+  width: min(46vw, 280px); height: min(46vw, 280px);
+  background: radial-gradient(circle, rgba(174,139,98,.22), transparent 67%);
+  animation: spell-bloom .55s ease-out both;
+}
+.boss-arena .enemy-sigil { animation: boss-arrival .8s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes skill-flash { 0% { opacity: 0; transform: scale(.72); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.12); } }
+@keyframes sword-arc { 0% { opacity: 0; transform: translate(-70%, 40%) rotate(-22deg) scaleX(.15); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-20%, -90%) rotate(-22deg) scaleX(1); } }
+@keyframes sword-ring { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.35) rotate(-40deg); } 25% { opacity: .8; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.3) rotate(35deg); } }
+@keyframes spell-sigil { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.25) rotate(0); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25) rotate(95deg); } }
+@keyframes spell-bloom { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.35); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.35); } }
+@keyframes body-impact { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.35); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25); } }
+@keyframes boss-arrival { 0% { opacity: .15; transform: translateY(12px) scale(.72); filter: blur(3px); } 65% { opacity: 1; transform: translateY(-3px) scale(1.06); filter: blur(0); } 100% { transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-arena .skill-visual, .battle-arena .skill-visual::before, .battle-arena .skill-visual::after,
+  .boss-arena .enemy-sigil { animation: none !important; }
+}
