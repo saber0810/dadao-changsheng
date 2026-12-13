@@ -56,10 +56,7 @@ test("P7.2 white-screen guard: async SDK, loading fallback, external art files",
   assert.ok(html.includes("山門開啟中"));
   assert.ok(!html.includes('href="/favicon.svg"'));
   const art = readFileSync(new URL("./ArtAssets.tsx", import.meta.url), "utf8");
-  assert.ok(!art.includes("artData"), "base64 art must not be bundled into JS");
-  const extractor = readFileSync(new URL("../../scripts/extract-art.mjs", import.meta.url), "utf8");
-  assert.ok(extractor.includes("public/art"));
-  assert.ok(art.includes("artData"), "generated art data must stay external to the JS bundle");
+  assert.ok(!art.includes("artData"), "base64 art must not be bundled into the JS bundle");
   const extractor = readFileSync(new URL("../../scripts/extract-art.mjs", import.meta.url), "utf8");
   assert.ok(extractor.includes("public/art"));
   assert.ok(art.includes("art/${key}"));
