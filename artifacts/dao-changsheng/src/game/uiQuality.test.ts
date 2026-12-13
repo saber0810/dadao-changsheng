@@ -38,3 +38,14 @@ test("P6: accessibility semantics for nav, meters, path choice and save status",
   assert.ok(tsx.includes('data-testid="save-status"'));
   assert.ok(tsx.includes('aria-label="遊戲頁面"'));
 });
+
+test("P7.1: legacy CSS geometry removed, large fighters, text plates", () => {
+  for (const legacy of ["sun-disc", "mountain-layer", "ink-ridge", "ink-pine", "vertical-script", "qi-orbit"])
+    assert.ok(!tsx.includes(legacy), `legacy geometry still rendered: ${legacy}`);
+  assert.ok(css.includes(".combat-sigil{width:100%;height:300px"));
+  assert.ok(css.includes(".combat-sigil{height:215px}"));
+  assert.ok(css.includes("background:rgba(250,248,240,.94)"));
+  assert.ok(css.includes(".adventure-ink{min-height:0;height:340px"));
+  assert.ok(css.includes(".fox-details{background:#faf8f0;color:#27332f}"));
+  assert.ok(css.includes(".g-mobile-heading{display:none!important}"));
+});

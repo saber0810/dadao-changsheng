@@ -1100,3 +1100,75 @@
 .fox-sanctuary{background-image:linear-gradient(rgba(10,20,18,.15),rgba(10,20,18,.45)),none;background-size:cover;background-position:center}
 @media (max-width:680px){.cultivator-illustration{height:38vh}.combatant-ink-player,.combatant-ink-beast{height:26vh}.p7-fox{height:34vh}}
 @media (prefers-reduced-motion:reduce){.p7-hero,.p7-monster,.p7-fox{animation:none!important;transition:none!important}}
+
+/* P7.1 screenshot fixes: single full scene art, large complete characters,
+   high-contrast text plates, legacy CSS geometry removed. */
+.sun-disc,.mountain-layer,.mist,.ink-moon,.ink-ridge,.ink-pine,.vertical-script,.qi-orbit,.breakthrough-vision,.fox-halo,.fox-body,.fox-tail,.fox-ear,.fox-face,.fox-sparkle{display:none!important}
+.p7-scene{background-size:cover;background-position:center 38%;background-repeat:no-repeat}
+/* topbar: solid, above content, no overlap; drop duplicate mobile heading row */
+.g-topbar{z-index:40;background:#f6f3ea}
+.g-mobile-heading{display:none!important}
+.g-notice-shell{z-index:45;background:#f4eddc;color:#5f4a26}
+/* cultivation: tall scene, hero complete & centered */
+.g-hero-panel{grid-template-columns:minmax(300px,1fr) minmax(300px,1fr);background:#faf8f0}
+.mountain-art{min-height:430px}
+.cultivator-illustration{left:50%;right:auto;bottom:0;width:auto;height:96%;max-width:92%;object-fit:contain;transform:translateX(-50%);animation:none}
+.hero-summary{background:#faf8f0;color:#27332f}
+.realm-line .realm-stamp{display:grid;place-items:center;flex:none}
+.hero-summary .g-meter-head,.hero-summary .g-meter-head b{color:#3c4a43}
+.hero-summary .g-meter-head i{color:#5c6a61}
+/* battle: no circles, large fighters, info on paper plates */
+.battle-arena{padding:14px}
+.arena-top,.enemy-stats,.arena-actions,.boss-milestone{background:rgba(250,248,240,.94);color:#27332f;padding:10px 14px;border:1px solid rgba(190,183,164,.8)}
+.arena-top .g-kicker{color:#2b5048}.arena-location{color:#43534b}
+.duel{grid-template-columns:1fr 34px 1fr;gap:8px;padding:14px 0;align-items:stretch}
+.combatant{background:rgba(250,248,240,.94);border:1px solid rgba(190,183,164,.85);padding:10px 10px 14px;color:#27332f}
+.combat-sigil{width:100%;height:300px;margin:0;border:0;border-radius:0;background:transparent;overflow:visible}
+.player-sigil,.enemy-sigil{background:transparent;border:0}
+.combatant-ink-player,.combatant-ink-beast{width:100%;height:100%;max-height:300px;object-fit:contain}
+.combat-tag{color:#2b5048;font-weight:700}
+.combatant h3{color:#1f2b26}.combatant h3 small{color:#43534b}
+.combatant .g-meter-head,.combatant .g-meter-head b{color:#33413a}.combatant .g-meter-head i{color:#5c6a61}
+.player-combat-stats{color:#33413a;font-size:11px}
+.versus-mark{align-self:center;text-align:center;background:rgba(250,248,240,.94);border:1px solid #c9b98f;color:#7c5a1e;padding:8px 0;font-weight:700}
+.enemy-stats{color:#33413a;font-size:12px;justify-content:center}
+.arena-actions{margin-top:0}.arena-actions>div{color:#33413a}
+.boss-milestone{color:#5f4a26}.boss-milestone b{color:#7c4a2d;background:#faf8f0}
+.damage-float{top:6px;background:rgba(250,248,240,.92);padding:2px 10px;border:1px solid #d5b4a5}
+.victory-arena>*{position:relative;z-index:1}
+.victory-arena h2,.victory-arena p{background:rgba(250,248,240,.94);color:#27332f;width:fit-content;max-width:100%;margin-inline:auto;padding:6px 16px}
+.victory-scene{height:320px}.victory-beast{height:100%;width:auto;max-width:90%;object-fit:contain}
+/* adventure: one scene image on top, caption plate below, no splice */
+.adventure-scene{display:block;background:#faf8f0;min-height:0}
+.adventure-ink{min-height:0;height:340px;background-color:#dfe7dd}
+.adventure-ink::after{display:none!important}
+.adventure-caption{background:#faf8f0;color:#27332f;padding:22px}
+.adventure-caption p{color:#43534b}.cooldown-note{color:#5f4a26}
+/* fox: scene behind fox only, details on light plate, dark text */
+.fox-sanctuary{background:#faf8f0;grid-template-columns:1fr 1fr}
+.fox-art{min-height:380px;background-color:#dfe7dd}
+.p7-fox{height:340px;width:auto;max-width:94%;object-fit:contain}
+.fox-details{background:#faf8f0;color:#27332f}
+.fox-details>p{color:#43534b}
+.fox-details .g-meter-head,.fox-details .g-meter-head b{color:#33413a}.fox-details .g-meter-head i{color:#5c6a61}
+.affection-caption{color:#96402f;font-weight:700}
+.fox-growth{color:#43534b}
+@media (max-width:680px){
+  .g-content{padding-top:18px}
+  .g-hero-panel{grid-template-columns:1fr}
+  .mountain-art{min-height:380px}
+  .cultivator-illustration{height:96%;width:auto;max-width:94%}
+  .battle-arena{padding:10px}
+  .duel{grid-template-columns:1fr 26px 1fr;gap:5px;padding:10px 0}
+  .combatant{padding:6px 6px 10px}
+  .combat-sigil{height:215px}
+  .combatant-ink-player,.combatant-ink-beast{max-height:215px}
+  .combatant h3{font-size:14px}
+  .arena-actions{flex-wrap:wrap;gap:8px}
+  .victory-scene{height:260px}
+  .adventure-ink{height:270px}
+  .fox-sanctuary{grid-template-columns:1fr}
+  .fox-art{min-height:320px}
+  .p7-fox{height:290px}
+  .fox-details{padding:18px}
+}
