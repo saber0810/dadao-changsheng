@@ -216,7 +216,7 @@ export function GameUI(props: GameUIProps) {
     <SectionHeader index="貳" title="山門歷練" sub="刀光劍影間，磨礪道心與本領。" />
     {state.battle ? <div className={`battle-arena ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} ${state.log[0]?.kind === "battle" && Date.now() - state.log[0].time < 1_100 ? "combat-impact" : ""}`}>
       <div className="arena-top"><span className="g-kicker">{state.battle.isBoss ? "境界試煉 · 首領" : "山野妖物"}</span><span className="arena-location"><Mountain size={14} /> 青岫山脈</span></div>
-      <div className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true" /><div className="duel">
+      <div key={state.log[0]?.id ?? "idle"} className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true" /><div className="duel">
         <div className="combatant player-combatant"><div className="combat-sigil player-sigil"><InkCultivator path={state.path} className="combatant-ink-player" /></div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
         <div className="versus-mark">VS</div>
         <div className="combatant enemy-combatant"><div className="combat-sigil enemy-sigil"><InkBeast className="combatant-ink-beast" /></div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
