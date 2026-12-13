@@ -686,7 +686,7 @@
 
 
 /* M2: cultivation-path combat language. Effects are decorative only and never alter damage or timing. */
-.battle-arena { isolation: isolate; }
+.battle-arena { position: relative; isolation: isolate; overflow: hidden; }
 .battle-arena .skill-visual {
   position: absolute;
   z-index: 0;
