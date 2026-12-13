@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
-    "build": "vite build --config vite.config.ts",
+    "build": "node scripts/extract-art.mjs && vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test src/game/engine.test.ts src/game/persistence.test.ts src/game/battlePresentation.test.ts src/game/cultivationPresentation.test.ts src/game/adventurePresentation.test.ts src/game/companionPresentation.test.ts src/game/uiQuality.test.ts"

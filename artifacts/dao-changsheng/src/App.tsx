@@ -39,7 +39,13 @@ interface PlaydropSdk {
 }
 
 async function initPlaydropSdk(): Promise<PlaydropSdk | null> {
-  const playdrop = (window as unknown as { playdrop?: { init(): Promise<PlaydropSdk> } }).playdrop;
+  // SDK loads async so a slow/blocked CDN can never white-screen the game;
+  // wait briefly for it to appear before falling back to local saves.
+  let playdrop = (window as unknown as { playdrop?: { init(): Promise<PlaydropSdk> } }).playdrop;
+  for (let i = 0; !playdrop && i < 30; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    playdrop = (window as unknown as { playdrop?: { init(): Promise<PlaydropSdk> } }).playdrop;
+  }
   if (!playdrop) return null;
   try {
     return await Promise.race([

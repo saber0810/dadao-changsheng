@@ -49,3 +49,15 @@ test("P7.1: legacy CSS geometry removed, large fighters, text plates", () => {
   assert.ok(css.includes(".fox-details{background:#faf8f0;color:#27332f}"));
   assert.ok(css.includes(".g-mobile-heading{display:none!important}"));
 });
+
+test("P7.2 white-screen guard: async SDK, loading fallback, external art files", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('<script async src="https://assets.playdrop.ai/sdk/playdrop.js">'));
+  assert.ok(html.includes("山門開啟中"));
+  assert.ok(!html.includes('href="/favicon.svg"'));
+  const art = readFileSync(new URL("./ArtAssets.tsx", import.meta.url), "utf8");
+  assert.ok(!art.includes("artData"), "base64 art must not be bundled into JS");
+  const extractor = readFileSync(new URL("../../scripts/extract-art.mjs", import.meta.url), "utf8");
+  assert.ok(extractor.includes("public/art"));
+  assert.ok(art.includes("art/${key}"));
+});

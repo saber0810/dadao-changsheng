@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 // P7 original generated art (Runway/FLUX/Krea), transparent webp, whole-frame switching, contain, no distortion.
-import { ART } from "./artData";
-const base = "";
+const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const ART = new Proxy({}, { get: (_t, key: string) => `${base}art/${key}` }) as Record<string,string>;
 export const sceneUrl = (name: string) => ART[`scenes/${name}-mid.webp`];
 export const foxUrl = (level: number, reaction?: string | null) =>
   ART[level >= 5 && reaction ? `fox/stage-5-${reaction === "gift" ? "leap" : reaction === "feed" ? "howl" : "sleep"}.webp` : `fox/stage-${Math.min(5, Math.max(1, level))}.webp`];
