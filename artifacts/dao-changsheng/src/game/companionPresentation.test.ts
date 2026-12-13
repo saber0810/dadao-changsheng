@@ -18,7 +18,8 @@ test("P5: stage appearance, ornaments and growth derive from real level/affectio
     { ...base, companion: { ...base.companion, affection: 80, level: 4 } },
     NOW + 60_000,
   );
-  assert.equal(grown.tailCount, 4);
+  assert.equal(grown.level, 4);
+  assert.equal(grown.tailCount, 5);
   assert.deepEqual(grown.ornaments, { halo: true, bell: true, foreheadMark: true, aura: false });
   assert.equal(grown.nextLevelAt, 100);
   assert.equal(grown.affectionToNext, 20);
@@ -29,7 +30,8 @@ test("P5: stage appearance, ornaments and growth derive from real level/affectio
     { ...base, companion: { ...base.companion, affection: 100, level: 5 } },
     NOW + 60_000,
   );
-  assert.equal(max.tailCount, 5);
+  assert.equal(max.level, 5);
+  assert.equal(max.tailCount, 9);
   assert.equal(max.ornaments.aura, true);
   assert.equal(max.nextLevelAt, null);
   assert.equal(max.levelProgressPct, 100);

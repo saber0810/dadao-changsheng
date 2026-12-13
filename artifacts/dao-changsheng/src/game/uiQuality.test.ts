@@ -2,33 +2,33 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-/**
- * P6 static UI-quality checks. This environment has no browser, so these
- * assert the shipped CSS/TSX contract (touch targets, safe-area,
- * reduced-motion, ARIA) rather than claiming E2E/device verification.
- */
-const css = readFileSync(new URL("./GameUI.css", import.meta.url), "utf8");
-const tsx = readFileSync(new URL("./GameUI.tsx", import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
+const css = ["GameUI.css","Scenes.css","Details.css"].map(read).join("\n").replace(/\s+/g, " ");
+const tsx = ["GameUI", "GameControls", "Entrance", "World", "Battle", "Archive"]
+  .map(name => read(`./${name}.tsx`)).join("\n");
 
-test("P6: touch targets are at least 44px for small/skill/nav/close controls", () => {
-  for (const rule of [
-    ".g-button.small,.g-button.skill{min-height:44px",
-    ".item-actions .g-button{min-height:44px}",
-    ".g-mobile-actions button{min-height:44px}",
-    ".offline-close,.restore-close{min-width:44px;min-height:44px",
-    ".g-mobile-nav button{min-height:52px}",
-    ".text-link{min-height:44px",
-  ]) assert.ok(css.includes(rule), `missing touch-target rule: ${rule}`);
+// Source checks protect the styles used by the current controls. Touch targets
+// are additionally measured on the running build, including landscape.
+test("P6: all controls share a 44px floor and page tabs are at least 52px", () => {
+  assert.match(css, /\.game-ui button \{ min-height: 44px; min-width: 44px;/);
+  assert.match(css, /\.game-ui \.dock nav button \{[^}]*min-height: 52px;/);
+  assert.match(css, /\.game-ui \.icon-button \{ width: 44px; height: 44px;/);
+  assert.match(css, /\.game-ui \.small \{ min-height: 44px;/);
+  assert.match(css, /\.game-ui \.skill \{[^}]*min-height:66px;/);
+  assert.match(css, /\.game-ui \.text-link \{ min-height: 44px;/);
+  assert.match(tsx, /className="modal-close icon-button"/);
 });
 
 test("P6: safe-area, reduced-motion, loading and overflow guards exist", () => {
-  assert.ok(css.includes("env(safe-area-inset-bottom)"));
-  assert.ok(css.includes("env(safe-area-inset-top)"));
-  assert.ok(css.includes("@media (prefers-reduced-motion: reduce)"));
-  assert.ok(css.includes(".game-loading{"));
-  assert.ok(css.includes(".game-ui{overflow-x:hidden}"));
-  // Bottom content padding clears the fixed mobile nav + home indicator.
-  assert.ok(css.includes("padding-bottom:calc(112px + env(safe-area-inset-bottom))"));
+  for (const edge of ["top", "bottom", "left", "right"]) assert.ok(css.includes(`env(safe-area-inset-${edge}`));
+  assert.ok(read("../../index.html").includes("viewport-fit=cover"));
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[^{]*\{[^{]*\{[^}]*animation: none !important;[^}]*transition: none !important;/);
+  assert.ok(read("./feedback.ts").includes('matchMedia("(prefers-reduced-motion: reduce)")'));
+  assert.match(css, /\.game-loading \{/);
+  assert.match(css, /\.game-ui \{ overflow-x: hidden; overflow-x: clip;/);
+  // The fixed dock and page clearance must use the same height including the home indicator.
+  assert.match(css, /\.game-shell \{[^}]*padding-bottom: calc\(var\(--dock\) \+ var\(--bot\)\)/);
+  assert.match(css, /\.dock \{[^}]*height: calc\(var\(--dock\) \+ var\(--bot\)\)/);
 });
 
 test("P6: accessibility semantics for nav, meters, path choice and save status", () => {
@@ -37,17 +37,22 @@ test("P6: accessibility semantics for nav, meters, path choice and save status",
   assert.ok(tsx.includes("aria-pressed={path === p}"));
   assert.ok(tsx.includes('data-testid="save-status"'));
   assert.ok(tsx.includes('aria-label="遊戲頁面"'));
+  assert.ok(tsx.includes("element.showModal()"));
+  assert.ok(tsx.includes("Math.min(raw, max)"));
 });
 
-test("P7.1: legacy CSS geometry removed, large fighters, text plates", () => {
+test("P7.1: legacy geometry removed, large fighters share one scene, readable text plates", () => {
   for (const legacy of ["sun-disc", "mountain-layer", "ink-ridge", "ink-pine", "vertical-script", "qi-orbit"])
     assert.ok(!tsx.includes(legacy), `legacy geometry still rendered: ${legacy}`);
-  assert.ok(css.includes(".combat-sigil{width:100%;height:300px"));
-  assert.ok(css.includes(".combat-sigil{height:215px}"));
-  assert.ok(css.includes("background:rgba(250,248,240,.94)"));
-  assert.ok(css.includes(".adventure-ink{min-height:0;height:340px"));
-  assert.ok(css.includes(".fox-details{background:#faf8f0;color:#27332f}"));
-  assert.ok(css.includes(".g-mobile-heading{display:none!important}"));
+  assert.ok(tsx.includes('className="combat-cast"'));
+  assert.match(css, /\.home-actor, \.away-actor \{[^}]*width:min\(51%,49cqh\);/);
+  assert.match(css, /\.away-actor \{ width:min\(48%,45cqh\);/);
+  assert.match(css, /\.duel-meters \{[^}]*background:linear-gradient/);
+  assert.match(css, /\.stage-caption, \.battle-location \{[^}]*background:linear-gradient/);
+  assert.match(css, /\.paper, \.frame \{ background: var\(--paper\)/);
+  assert.ok(tsx.includes('className="stage roaming"'));
+  assert.ok(tsx.includes('className="stage fox-sanctuary"'));
+  assert.ok(!tsx.includes("g-mobile-heading"));
 });
 
 test("P7.2 white-screen guard: async SDK, loading fallback, external art files", () => {

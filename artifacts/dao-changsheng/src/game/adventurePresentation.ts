@@ -101,7 +101,7 @@ export function deriveAdventurePresentation(state: GameState, now: number): Adve
   return {
     category: latest?.category ?? "none",
     latest,
-    justHappened: newest !== null && now - newest.time < 8_000,
+    justHappened: newest !== null && now >= newest.time && now - newest.time < 8_000,
     eventId: newest?.id ?? null,
     history,
     cooldownRemainingSec: Math.ceil(cooldownRemainingMs / 1000),

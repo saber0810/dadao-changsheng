@@ -13,7 +13,7 @@ const ROOTS = [
   { name: "三靈根", weight: 58, rate: 1 },
 ] as const;
 
-const PATHS: Record<
+export const PATHS: Record<
   CultivationPath,
   { hp: number; attack: number; defense: number; training: number; skill: GameSkill }
 > = {
@@ -256,7 +256,7 @@ export function createNewGame(name: string, path: CultivationPath, now = Date.no
   return state;
 }
 
-function enemyForStage(state: GameState, adventure = false): EnemyState {
+export function enemyForStage(state: Pick<GameState, "stage">, adventure = false): EnemyState {
   const nextStage = state.stage + 1;
   const boss = nextStage % 5 === 0;
   const index = Math.floor(state.stage / 2) % ENEMY_NAMES.length;
@@ -265,7 +265,7 @@ function enemyForStage(state: GameState, adventure = false): EnemyState {
   const multiplier = boss ? 2.1 : adventure ? 0.72 : 1;
   const maxHp = Math.round((72 + state.stage * 15 + Math.floor(state.stage / 5) * 24) * scale * multiplier);
   return {
-    name: boss ? `${name}王` : adventure ? `迷途${name}` : name,
+    name: boss ? (name.endsWith("王") ? name : `${name}王`) : adventure ? `迷途${name}` : name,
     title: boss ? `第 ${nextStage} 階守關妖王` : title,
     maxHp,
     hp: maxHp,

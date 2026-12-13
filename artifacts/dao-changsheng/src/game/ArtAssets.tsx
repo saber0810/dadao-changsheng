@@ -1,23 +1,90 @@
-import { useEffect, useState } from "react";
-// P7 original generated art (Runway/FLUX/Krea), transparent webp, whole-frame switching, contain, no distortion.
+import { useEffect, useState, type CSSProperties } from "react";
+import { creatureFor, frameAt, itemIcons, poseFrames, type Pose } from "./motion";
+import type { FoxReaction } from "./companionPresentation";
+
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
-const ART = new Proxy({}, { get: (_t, key: string) => `${base}art/${key}` }) as Record<string,string>;
-export const sceneUrl = (name: string) => ART[`scenes/${name}-mid.webp`];
-export const foxUrl = (level: number, reaction?: string | null) =>
-  ART[level >= 5 && reaction ? `fox/stage-5-${reaction === "gift" ? "leap" : reaction === "feed" ? "howl" : "sleep"}.webp` : `fox/stage-${Math.min(5, Math.max(1, level))}.webp`];
-const MONSTERS = ["white-mane-wolf","black-eagle","blackgold-lion","goldhorn-serpent","blackgold-qilin","blackgold-panther","armored-bear","black-dragon"];
-export const monsterUrl = (stage: number, isBoss?: boolean) => ART[`monsters/${isBoss ? "blackgold-qilin" : MONSTERS[Math.abs(stage) % MONSTERS.length]}.webp`];
-export function HeroSprite({ action = "idle", className }: { action?: string; className?: string }) {
-  const frames = action === "hurt" || action === "victory" ? 4 : 8;
-  const [f, setF] = useState(1);
-  useEffect(() => {
-    setF(1);
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const ms = action === "idle" ? 420 : 180;
-    const id = setInterval(() => setF(v => (v % frames) + 1), ms);
-    return () => clearInterval(id);
-  }, [action, frames]);
-  return <img className={className} src={ART[`hero/${action}/frame-0${f}.webp`]} alt="水墨修行者" draggable={false} />;
+export const ink = (key: string) => `${base}ink/${key}.webp`;
+const art = (key: string) => `${base}art/${key}.webp`;
+export const sceneUrl = (name: string) => name === "retreat" ? ink(name) : art(`scenes/${name}-mid`);
+export function monsterUrl(name: string) {
+  const id = creatureFor(name);
+  return id === "ape" || id === "spider" ? ink(id) : art(`monsters/${id}`);
 }
-export const heroActionForPhase = (phase: string) =>
-  phase === "skill" ? "cast" : phase === "player-strike" ? "attack" : phase === "enemy-strike" ? "hurt" : phase.includes("victory") ? "victory" : "idle";
+export type School = "sword" | "body" | "spell";
+const sheet = (style: School) => ink(style === "spell" ? "mage-forms" : style + "-forms");
+
+export function preloadPoses(school: School) {
+  const images = [ink("stances"), sheet(school)].map(url => {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = url;
+    return image;
+  });
+  return () => { images.length = 0; };
+}
+
+export function HeroSprite({ school = "sword", pose = "idle", duration = 3350, delay = 0, still = false }: {
+  school?: School; pose?: Pose; duration?: number; delay?: number; still?: boolean;
+}) {
+  const [frame, setFrame] = useState(delay ? 0 : 1);
+  useEffect(() => {
+    if (still) return;
+    const frames = poseFrames[pose];
+    const start = performance.now() + delay;
+    let timer: number;
+    function advance() {
+      const elapsed = performance.now() - start;
+      if (elapsed < 0) {
+        timer = window.setTimeout(advance, -elapsed);
+        return;
+      }
+      const fraction = elapsed / duration;
+      const t = pose === "idle" ? fraction % 1 : Math.min(1, fraction);
+      const index = frameAt(pose, t);
+      setFrame(index);
+      if (pose !== "idle" && index === frames.length) return;
+      timer = window.setTimeout(advance, Math.max(8, ((frames[index] ?? 1) - t) * duration));
+    }
+    advance();
+    return () => window.clearTimeout(timer);
+  }, [pose, duration, delay, still]);
+  const active = !still && frame > 0;
+  const form = active && (pose === "attack" || pose === "cast");
+  const index = !active ? 0 : form ? frame - 1 :
+    pose === "idle" ? [0, 0, 1, 2, 3, 1, 0, 0][frame-1] :
+    pose === "hurt" ? [4, 4, 5, 0][frame-1] : [6, 7, 6, 0][frame-1];
+  const url = form ? sheet(school) : ink("stances");
+  return <span role="img" aria-label="修行者" className="hero-frame" data-pose={pose} data-frame={frame}
+    style={{backgroundImage: "url(" + url + ")", backgroundPosition: (index % 4) * 100 / 3 + "% " + Math.floor(index / 4) * 100 + "%"}}/>;
+}
+
+export const foxUrl = (level: number, reaction?: FoxReaction) =>
+  art(level >= 5 && reaction ? `fox/stage-5-${reaction === "gift" ? "leap" : reaction === "feed" ? "howl" : "sleep"}`
+    : `fox/stage-${Math.min(5, Math.max(1, level))}`);
+
+export function FoxSprite({level, reaction, still}: {level: number; reaction?: FoxReaction; still: boolean}) {
+  const [responding, setResponding] = useState(!!reaction);
+  useEffect(() => {
+    if (!reaction || still) return;
+    const timeout = window.setTimeout(() => setResponding(false), 1320);
+    return () => window.clearTimeout(timeout);
+  }, [reaction, still]);
+  const active = !still && responding ? reaction : null;
+  return <span className={`fox-actor level-${level} ${active ? "fox-" + active : ""}`}>
+    {level === 1
+      ? <span className="cub-frames" role="img" aria-label="幼狐阿璃" />
+      : <img alt="靈狐阿璃" draggable={false} src={foxUrl(level, active)} />}
+  </span>;
+}
+
+export function ItemIcon({name, className = ""}: {name: string; className?: string}) {
+  const position = itemIcons[name] ?? 7;
+  return <span className={`relic ${className}`} aria-hidden="true" style={{
+    backgroundPosition: `${(position % 4) * 100 / 3}% ${Math.floor(position / 4) * 50}%`,
+  }} />;
+}
+
+export function Mark({index}: { index: number }) {
+  const maskPosition = `${(index % 3) * 50}% ${Math.floor(index / 3) * 100}%`;
+  return <span className="ink-mark" aria-hidden="true" style={{ maskPosition, WebkitMaskPosition: maskPosition } as CSSProperties} />;
+}

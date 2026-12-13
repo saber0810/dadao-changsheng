@@ -1,3 +1,4 @@
+import { tailStages } from "./motion";
 import type { GameState } from "./types";
 
 /**
@@ -17,7 +18,7 @@ export interface CompanionPresentation {
   affection: number;
   /** Affection tier label from real affection value. */
   tierLabel: string;
-  /** Tail count shown = real level (1–5): appearance growth by stage. */
+  /** Tail artwork grows through 1, 2, 3, 5 and 9. Saved ranks still run from 1 to 5. */
   tailCount: number;
   /** Stage ornaments unlocked by real level. */
   ornaments: { halo: boolean; bell: boolean; foreheadMark: boolean; aura: boolean };
@@ -59,7 +60,7 @@ export function deriveCompanionPresentation(state: GameState, now: number): Comp
   let reactionText: string | null = null;
   let eventId: string | null = null;
   for (const entry of state.log) {
-    if (now - entry.time >= 8_000) break;
+    if (entry.time > now || entry.time < lastInteractionAt || now - entry.time >= 8_000) continue;
     const match = REACTION_TEXTS.find(r => r.text === entry.text);
     if (match) {
       reaction = match.reaction;
@@ -74,7 +75,7 @@ export function deriveCompanionPresentation(state: GameState, now: number): Comp
     level: clampedLevel,
     affection,
     tierLabel: affectionTierLabel(affection),
-    tailCount: clampedLevel,
+    tailCount: tailStages[clampedLevel - 1],
     ornaments: {
       halo: clampedLevel >= 2,
       bell: clampedLevel >= 3,

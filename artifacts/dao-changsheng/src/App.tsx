@@ -42,6 +42,9 @@ async function initPlaydropSdk(): Promise<PlaydropSdk | null> {
   // SDK loads async so a slow/blocked CDN can never white-screen the game;
   // wait briefly for it to appear before falling back to local saves.
   let playdrop = (window as unknown as { playdrop?: { init(): Promise<PlaydropSdk> } }).playdrop;
+  // A private preview deliberately omits the host script. Do not add three
+  // seconds to every local launch if there is no SDK to wait for.
+  if (!playdrop && !document.querySelector('script[src="https://assets.playdrop.ai/sdk/playdrop.js"]')) return null;
   for (let i = 0; !playdrop && i < 30; i++) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     playdrop = (window as unknown as { playdrop?: { init(): Promise<PlaydropSdk> } }).playdrop;
@@ -101,6 +104,7 @@ function GameApp() {
     cultivation: number;
     stones: number;
   } | null>(null);
+  const [localSaveFailed, setLocalSaveFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [backupText, setBackupText] = useState<string | null>(null);
   const sdkRef = useRef<PlaydropSdk | null>(null);
@@ -119,8 +123,10 @@ function GameApp() {
   // become per-second appData writes.
   const persist = useCallback(
     (next: GameState, cloud: "schedule" | "immediate" = "schedule") => {
-      if (!writeLocalSave(next)) {
-        setNotice("瀏覽器未能儲存進度，請檢查儲存空間或匯出備份。");
+      const saved = writeLocalSave(next);
+      setLocalSaveFailed(!saved);
+      if (!saved) {
+        setNotice("本機儲存失敗，請至典藏匯出備份。");
       }
       if (cloud === "immediate") cloudSaverRef.current?.flush({ save: next });
       else cloudSaverRef.current?.schedule({ save: next });
@@ -238,7 +244,7 @@ function GameApp() {
             commit(result.state);
             setOfflineSummary(result.summary);
             persist(result.state, "immediate");
-            setNotice("已登入並載入帳號較新的進度；登入前進度已保留在本機備份。");
+            setNotice("已登入並載入帳號較新的進度。登入前進度已保留在本機備份。");
           } else {
             persist(merged.winner, "immediate");
             setNotice("已登入，訪客進度已合併至帳號雲端存檔。");
@@ -315,7 +321,7 @@ function GameApp() {
     [commit, persist, settle],
   );
 
-  const onExport = useCallback(() => {
+  const onExport = useCallback((asText = false) => {
     const current = gameRef.current;
     if (!current) return;
     const now = Date.now();
@@ -328,7 +334,7 @@ function GameApp() {
       maxTouchPoints: navigator.maxTouchPoints,
       hostPlatform: sdkRef.current?.host.platform ?? null,
     });
-    if (copyMode) {
+    if (asText || copyMode) {
       // iOS/native containers: Blob download navigates away and unloads the
       // game (host.share cannot attach files either), so offer copyable JSON.
       setBackupText(text);
@@ -358,7 +364,7 @@ function GameApp() {
           gameRef.current &&
           !window.confirm("匯入備份會取代這個瀏覽器目前的修行進度。請先匯出備份以保留現有進度。確定要繼續嗎？")
         ) {
-          return;
+          return false;
         }
         const now = Date.now();
         lastTickMonoRef.current = performance.now();
@@ -367,13 +373,17 @@ function GameApp() {
         persist(result.state, "immediate");
         setOfflineSummary(result.summary);
         setView("cultivation");
-        setNotice("備份已還原，原有進度已由匯入檔取代。");
+        setNotice("已從備份還原修行進度。");
+        return true;
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "備份無法讀取，原有進度未變更。");
+        return false;
       }
     },
     [commit, persist],
   );
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   if (!ready) {
     return (
@@ -397,8 +407,9 @@ function GameApp() {
         backupText={backupText}
         onCloseBackup={() => setBackupText(null)}
         onDismissOffline={() => setOfflineSummary(null)}
-        onDismissNotice={() => setNotice(null)}
+        onDismissNotice={dismissNotice}
         notice={notice}
+        localSaveFailed={localSaveFailed}
       />
     </ErrorBoundary>
   );

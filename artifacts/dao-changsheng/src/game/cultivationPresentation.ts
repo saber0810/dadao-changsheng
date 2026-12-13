@@ -1,4 +1,4 @@
-import { getBreakthroughRequirement, getRealmName, getTrainingRate } from "./engine";
+import { getBreakthroughRequirement, getRealmName, getTrainingRate, MAX_REALM_INDEX } from "./engine";
 import type { GameItem, GameState } from "./types";
 
 /**
@@ -26,9 +26,10 @@ export interface CultivationPresentation {
 
 export function deriveCultivationPresentation(state: GameState, now: number): CultivationPresentation {
   const req = getBreakthroughRequirement(state.realmIndex);
-  const canBreakthrough = state.cultivation >= req.cultivation && state.stones >= req.stones;
-  const latest = state.log[0];
-  const recent = latest && now - latest.time < 6_000 ? latest : null;
+  const canBreakthrough = state.realmIndex < MAX_REALM_INDEX && state.cultivation >= req.cultivation && state.stones >= req.stones;
+  // Auto-battle can append other entries immediately after a breakthrough.
+  const recent = state.log.find(entry => now >= entry.time && now - entry.time < 3_200 &&
+    (entry.text.startsWith("突破成功！") || entry.text.includes("尚未達到突破條件") || entry.text.includes("已臻飛昇之境")));
   let phase: CultivationPhase = canBreakthrough ? "ready" : state.training ? "training" : "idle";
   if (recent?.text.startsWith("突破成功！")) {
     phase = MAJOR_REALM_STARTS.includes(state.realmIndex) ? "breakthrough-major" : "breakthrough-success";
@@ -99,12 +100,12 @@ export function deriveLootPresentation(state: GameState, now: number): LootPrese
   let recentlyEquipped: string | null = null;
   let eventId: string | null = null;
   for (const entry of state.log) {
-    if (now - entry.time >= 8_000) break;
+    if (entry.time > now || now - entry.time >= 8_000) continue;
     const drop = entry.text.match(/^尋得(.+?)法器「(.+?)」。$/);
     if (drop && !recentDrop) {
       const item = [...state.inventory].reverse().find(i => i.name === drop[2]) ?? null;
       const equipped = item ? state.inventory.find(i => i.equipped && i.kind === item.kind && i.id !== item.id) : undefined;
-      recentDrop = { name: drop[2], rarity: drop[1], tier: RARITY_TIER[drop[1]] ?? 0, item, comparison: item ? compareEquipment(item, equipped) : null };
+      recentDrop = { name: drop[2], rarity: drop[1], tier: RARITY_TIER[drop[1]] ?? 0, item, comparison: item && !item.equipped ? compareEquipment(item, equipped) : null };
       eventId = entry.id;
     }
     const equip = entry.text.match(/^已裝備「(.+?)」。$/);

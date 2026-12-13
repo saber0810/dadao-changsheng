@@ -109,11 +109,12 @@ export interface GameUIProps {
   onCreate: (name: string, path: CultivationPath) => void;
   onNavigate: (view: GameView) => void;
   onAction: (action: GameAction) => void;
-  onExport: () => void;
-  onImportFile: (contents: string) => void;
+  onExport: (asText?: boolean) => void;
+  onImportFile: (contents: string) => boolean;
   backupText: string | null;
   onCloseBackup: () => void;
   onDismissOffline: () => void;
   onDismissNotice: () => void;
   notice?: string | null;
+  localSaveFailed?: boolean;
 }
