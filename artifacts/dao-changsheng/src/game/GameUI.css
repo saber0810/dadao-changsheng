@@ -445,3 +445,42 @@
 .backup-dialog textarea,.paste-import textarea{width:100%;box-sizing:border-box;margin:8px 0;font-size:12px}
 .backup-dialog button,.paste-import button{min-height:44px;padding:8px 14px;margin-right:8px}
 .paste-import{margin:10px 0}
+
+/* Mobile WebView scrolling: keep the document as the scroll container.
+   Some iOS/embedded WebViews inherit a fixed-height or clipped host root. */
+@media (max-width: 680px) {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: auto !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .game-ui.game-shell {
+    min-height: 100dvh;
+    height: auto !important;
+    overflow: visible !important;
+    touch-action: pan-y;
+  }
+
+  .game-shell .g-shell-body,
+  .game-shell .g-content,
+  .game-shell .g-page {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
+    touch-action: pan-y;
+  }
+
+  /* Leave room for the fixed bottom navigation and iPhone home indicator. */
+  .game-shell .g-content {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+
+  .game-shell .g-mobile-nav {
+    padding-bottom: max(7px, env(safe-area-inset-bottom));
+  }
+}
