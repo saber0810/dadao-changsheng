@@ -1,0 +1,1 @@
+- [Mobile packaging direction](mobile-packaging.md) — Keep shared cultivation rules independent of browser-only presentation and persistence.

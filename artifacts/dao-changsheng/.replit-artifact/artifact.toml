@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "大道長生"
+description = "A playable Traditional Chinese idle cultivation RPG. Create a cultivator, train and break through realms, battle monsters, explore, collect gear, and care for a spirit fox; progress saves locally with offline rewards and import/export backup."
+version = "1.0.0"
+id = "artifacts/dao-changsheng"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20821
+
+[services.development]
+run = "pnpm --filter @workspace/dao-changsheng run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/dao-changsheng", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/dao-changsheng/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20821"
+BASE_PATH = "/"
