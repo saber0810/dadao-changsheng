@@ -42,7 +42,7 @@ jobs:
         run: pnpm --filter @workspace/dao-changsheng run build
         env:
           PORT: 4173
-          BASE_PATH: /
+          BASE_PATH: ./
 
       - name: Upload production build
         uses: actions/upload-artifact@v4
