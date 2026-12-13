@@ -180,7 +180,7 @@ export function GameUI(props: GameUIProps) {
   const renderCultivation = () => <div className="g-page">
     <SectionHeader index="壹" title="靜室修行" sub="心神歸一，吐納天地靈息。" />
     <div className="g-hero-panel">
-      <div className="mountain-art"><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator className="cultivator-illustration" /></div>
+      <div className="mountain-art"><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator path={state.path} className="cultivator-illustration" /></div>
       <div className="hero-summary">
         <div className="g-kicker">道友 · 靈根：{state.spiritRoot}</div>
         <h2>{state.name}<small> · {state.path}</small></h2>
@@ -217,7 +217,7 @@ export function GameUI(props: GameUIProps) {
     {state.battle ? <div className={`battle-arena ${state.battle.isBoss ? "boss-arena" : ""} path-${combatStyle} ${state.log[0]?.kind === "battle" && Date.now() - state.log[0].time < 1_100 ? "combat-impact" : ""}`}>
       <div className="arena-top"><span className="g-kicker">{state.battle.isBoss ? "境界試煉 · 首領" : "山野妖物"}</span><span className="arena-location"><Mountain size={14} /> 青岫山脈</span></div>
       <div className={`skill-visual skill-${combatStyle} ${recentSkill ? "is-active" : ""}`} aria-hidden="true" /><div className="duel">
-        <div className="combatant player-combatant"><div className="combat-sigil player-sigil"><InkCultivator className="combatant-ink-player" /></div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
+        <div className="combatant player-combatant"><div className="combat-sigil player-sigil"><InkCultivator path={state.path} className="combatant-ink-player" /></div><span className="combat-tag">修行者</span><h3>{state.name}</h3><Meter label="氣血" value={state.hp} max={state.maxHp} tone="red" /><div className="player-combat-stats"><span><Sword size={13} /> 攻擊 {state.attack}</span><span><Shield size={13} /> 防禦 {state.defense}</span></div></div>
         <div className="versus-mark">VS</div>
         <div className="combatant enemy-combatant"><div className="combat-sigil enemy-sigil"><InkBeast className="combatant-ink-beast" /></div><span className="combat-tag">{state.battle.isBoss ? "山域首領" : "妖獸"}</span><h3>{state.battle.name}<small>{state.battle.title}</small></h3><Meter label="氣血" value={state.battle.hp} max={state.battle.maxHp} tone="red" /></div>
       </div>
