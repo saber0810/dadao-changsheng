@@ -138,7 +138,7 @@ export function SceneArt({ kind = "forest" }: { kind?: SceneKind }) {
       <g fill="#253e39" opacity=".78"><path d="M0 520q90-90 175-15 80-105 167-2 90-80 165 15 95-100 190-9 90-78 175 10 100-98 190 0 75-54 168 12v89H0Z"/></g>
       <g stroke="#e5e6d7" strokeWidth="3" fill="none" opacity=".55"><path d="M165 270q40-65 76-3m180-67q38-68 75-4m245 58q30-48 58-4m155 54q38-61 72-3"/></g>
       {kind==="battle"&&<g fill="none" stroke="#c5a56a" strokeWidth="3" opacity=".75"><circle cx="600" cy="500" r="115"/><circle cx="600" cy="500" r="85" strokeDasharray="5 12"/><path d="M600 360v280M460 500h280M500 400l200 200m0-200L500 600"/></g>}
-      {kind==="breakthrough"&&<path d="M600 620 550 210l50-105 50 105Z" fill="#e6cf8b" opacity=".16"/ >}
+      {kind==="breakthrough"&&<path d="M600 620 550 210l50-105 50 105Z" fill="#e6cf8b" opacity=".16"/>}
       {kind==="spirit-spring"&&<ellipse cx="600" cy="530" rx="260" ry="54" fill="#9fd4c9" opacity=".35"/>}
       {kind==="stone-wall"&&<g stroke="#c4b99f" strokeWidth="9" opacity=".5"><path d="M800 290h250v260H800Zm0 80h250m-130-80v260"/></g>}
       {kind==="forest"&&<g fill="#203a32"><path d="M80 500q-15-130 30-210 40 70 25 210Zm55-100q-60-40-75-95 55 13 75 95Zm-10 55q70-55 94-110-5 75-94 110Zm980 45q-15-145 28-225 42 77 28 225Zm-2-100q-57-48-66-108 52 21 66 108Zm-5 54q70-51 95-108-6 75-95 108Z"/></g>}
