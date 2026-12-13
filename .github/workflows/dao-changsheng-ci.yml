@@ -58,6 +58,7 @@ jobs:
           mkdir -p /tmp/dao-changsheng-public
           cp -a artifacts/dao-changsheng/dist/public/. /tmp/dao-changsheng-public/
           git checkout --orphan build-output
+          git rm -rf . || true
           git clean -fdx
           cp -a /tmp/dao-changsheng-public/. .
           git add -A
