@@ -53,7 +53,7 @@ jobs:
           retention-days: 7
 
       - name: Publish build files to isolated build-output branch
-        if: github.ref == 'refs/heads/fix/chatgpt-auth-relogin'
+        if: github.ref == 'refs/heads/fix/mobile-page-scroll'
         run: |
           mkdir -p /tmp/dao-changsheng-public
           cp -a artifacts/dao-changsheng/dist/public/. /tmp/dao-changsheng-public/
