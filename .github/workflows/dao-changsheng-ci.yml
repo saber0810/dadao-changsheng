@@ -1,4 +1,5 @@
 name: Dao Changsheng CI
+# Feature branch validation: keep the full unit/type/build gate active during ink gameplay work.
 
 on:
   push:
