@@ -1,0 +1,53 @@
+name: Dao Changsheng CI
+
+on:
+  push:
+    branches:
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    name: Test, typecheck and build game
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm --filter @workspace/dao-changsheng run test
+
+      - name: Typecheck
+        run: pnpm --filter @workspace/dao-changsheng run typecheck
+
+      - name: Production build
+        run: pnpm --filter @workspace/dao-changsheng run build
+        env:
+          PORT: 4173
+          BASE_PATH: /
+
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dao-changsheng-preview-build
+          path: artifacts/dao-changsheng/dist/public/
+          if-no-files-found: error
+          retention-days: 7
