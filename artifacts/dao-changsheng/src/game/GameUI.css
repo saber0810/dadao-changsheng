@@ -1172,3 +1172,39 @@
   .p7-fox{height:290px}
   .fox-details{padding:18px}
 }
+
+
+/* P7.2 original vector art integration: layered ink scenery and illustrated actors. */
+.art-scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+.mountain-art,.battle-arena,.adventure-ink,.fox-art{isolation:isolate}
+.mountain-art>.art-hero{position:relative;z-index:1}
+.battle-arena>.art-scene,.adventure-ink>.art-scene,.fox-art>.art-scene{z-index:0}
+.battle-arena>.arena-top,.battle-arena>.duel,.battle-arena>.skill-visual,.battle-arena>.charge-warning,.battle-arena>.retreat-banner,.battle-arena>.boss-milestone,.battle-arena>.skill-cast-banner,.battle-arena>.victory-scene,.battle-arena>h2,.battle-arena>p,.battle-arena>.victory-rewards{position:relative;z-index:1}
+.art-hero{display:block;width:auto;height:100%;max-width:100%;overflow:visible;filter:drop-shadow(0 12px 18px rgba(10,28,28,.32));transform-origin:50% 85%}
+.art-hero-idle .hero-body{animation:hero-breath 3.2s ease-in-out infinite;transform-origin:50% 90%}
+.art-hero-idle .hero-ribbons{animation:hero-ribbon-drift 4.5s ease-in-out infinite alternate}
+.art-hero-attack .hero-body{animation:hero-strike .46s cubic-bezier(.2,.8,.2,1) both}
+.art-hero-cast .hero-weapon{animation:hero-cast-glint .8s ease-in-out infinite alternate}
+.art-hero-hurt{filter:drop-shadow(0 0 10px rgba(190,70,60,.8))}
+.art-hero-victory .hero-ribbons{animation:hero-ribbon-drift 1.2s ease-in-out infinite alternate}
+.art-monster{display:block;width:100%;height:100%;max-width:100%;max-height:300px;overflow:visible;filter:drop-shadow(0 10px 16px rgba(15,25,23,.4));animation:beast-breathe 2.5s ease-in-out infinite}
+.art-monster.monster-boss{filter:drop-shadow(0 0 12px rgba(190,132,67,.4))}
+.art-fox{position:relative;z-index:1;display:block;width:min(94%,420px);height:min(42vh,380px);overflow:visible;filter:drop-shadow(0 12px 16px rgba(36,55,46,.28))}
+.fox-tails{transform-origin:205px 205px;animation:fox-tail-sway 3.4s ease-in-out infinite alternate}
+.fox-body{transform-origin:210px 220px;animation:fox-breathe 2.8s ease-in-out infinite}
+.fox-react-pet .fox-body,.fox-react-feed .fox-body{animation:fox-bounce .55s ease-out 2}
+.fox-react-gift .fox-tails{animation:fox-tail-happy .7s ease-in-out 3 alternate}
+.skill-visual .art-skill-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;transform:scale(.72)}
+.skill-visual.is-active .art-skill-fx{opacity:1;transform:scale(1);transition:opacity .12s ease,transform .28s ease}
+.art-skill-fx{filter:drop-shadow(0 0 8px rgba(180,218,202,.65))}
+@keyframes hero-breath{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes hero-ribbon-drift{from{transform:translateX(-2px) rotate(-.4deg)}to{transform:translateX(3px) rotate(.6deg)}}
+@keyframes hero-strike{0%{transform:translateX(0)}35%{transform:translateX(22px) scaleX(1.04)}65%{transform:translateX(-4px)}100%{transform:translateX(0)}}
+@keyframes hero-cast-glint{from{filter:drop-shadow(0 0 1px #9bcfc2)}to{filter:drop-shadow(0 0 12px #d7e8ce)}}
+@keyframes beast-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.015)}}
+@keyframes fox-tail-sway{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}
+@keyframes fox-tail-happy{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+@keyframes fox-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes fox-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(-13px)}}
+@media(max-width:680px){.art-fox{height:34vh}.art-monster{max-height:215px}}
+@media(prefers-reduced-motion:reduce){.art-hero,.art-hero *,.art-monster,.art-fox,.art-fox *{animation:none!important;transition:none!important}.skill-visual .art-skill-fx{opacity:0!important;transition:none!important}}
