@@ -760,3 +760,17 @@
   .battle-arena .skill-visual, .battle-arena .skill-visual::before, .battle-arena .skill-visual::after,
   .boss-arena .enemy-sigil { animation: none !important; }
 }
+
+
+/* Distinct silhouette accents for the three cultivation disciplines. */
+.ink-path-spell circle:first-child { transform-origin: 176px 76px; animation: spell-orbit 8s linear infinite; }
+.ink-path-spell circle:nth-child(2) { animation: spell-core 2.8s ease-in-out infinite; }
+.ink-path-body path:first-child { animation: body-guard-pulse 3.4s ease-in-out infinite alternate; }
+.path-spell .combatant-ink-player { filter: drop-shadow(0 0 5px rgba(123,169,184,.35)); }
+.path-body .combatant-ink-player { filter: drop-shadow(0 2px 4px rgba(151,111,73,.32)); }
+@keyframes spell-orbit { to { rotate: 360deg; } }
+@keyframes spell-core { 0%,100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes body-guard-pulse { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ink-path-spell circle, .ink-path-body path { animation: none !important; }
+}
