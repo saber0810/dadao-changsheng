@@ -8,6 +8,7 @@ import {
   resolveAuthMerge,
   shouldUseCopyBackup,
   ThrottledCloudSaver,
+  transitionAuthIdentity,
 } from "./game/persistence";
 import type { CultivationPath, GameAction, GameState, GameView } from "./game/types";
 
@@ -203,9 +204,11 @@ function GameApp() {
         // the in-memory watermark before any tick bumps it; never drop
         // guest progress, never overwrite a newer account save.
         sdk.me.onAuthChange((auth) => {
-          if (!auth.isLoggedIn || auth.userId === null) return; // Keep playing as-is.
-          if (auth.userId === lastAuthUserIdRef.current) return;
-          lastAuthUserIdRef.current = auth.userId;
+          const transition = transitionAuthIdentity(lastAuthUserIdRef.current, auth);
+          // Record logout as null without changing the in-memory game. This
+          // ensures signing back into the same account triggers a fresh merge.
+          lastAuthUserIdRef.current = transition.userId;
+          if (!transition.shouldMerge) return;
           const memory = gameRef.current;
           const merged = resolveAuthMerge(memory, readCloudSave(sdk));
           if (!merged.winner) return;
