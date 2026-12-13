@@ -55,6 +55,32 @@ export function chooseNewestValidSave<T extends { lastSeenAt: number }>(
   return best;
 }
 
+export interface AuthIdentityState {
+  isLoggedIn: boolean;
+  userId: number | null;
+}
+
+export interface AuthIdentityTransition {
+  /** Null while signed out; otherwise the most recently observed account. */
+  userId: number | null;
+  /** True only when a new signed-in identity needs a save merge. */
+  shouldMerge: boolean;
+}
+
+/** Track logout as a real identity transition so signing back into the same account merges again. */
+export function transitionAuthIdentity(
+  previousUserId: number | null,
+  auth: AuthIdentityState,
+): AuthIdentityTransition {
+  if (!auth.isLoggedIn || auth.userId === null) {
+    return { userId: null, shouldMerge: false };
+  }
+  if (auth.userId === previousUserId) {
+    return { userId: previousUserId, shouldMerge: false };
+  }
+  return { userId: auth.userId, shouldMerge: true };
+}
+
 export interface AuthMergeResult<T> {
   winner: T | null;
   source: "memory" | "account" | "none";
