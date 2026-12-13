@@ -8,6 +8,7 @@ import {
   resolveAuthMerge,
   shouldUseCopyBackup,
   ThrottledCloudSaver,
+  transitionAuthIdentity,
 } from "./persistence.ts";
 import { createNewGame, deserializeSave } from "./engine.ts";
 
@@ -173,6 +174,23 @@ test("cloud failure retains the newest unsynced snapshot for later retry", async
   assert.deepEqual(writes, [{ v: 1 }]);
   assert.equal(saver.hasPending, false);
   assert.equal(saver.status, "saved");
+});
+
+test("auth identity: logout resets identity so same-account relogin merges again", () => {
+  const signedIn = transitionAuthIdentity(null, { isLoggedIn: true, userId: 42 });
+  assert.deepEqual(signedIn, { userId: 42, shouldMerge: true });
+
+  const logout = transitionAuthIdentity(signedIn.userId, { isLoggedIn: false, userId: null });
+  assert.deepEqual(logout, { userId: null, shouldMerge: false });
+
+  const relogin = transitionAuthIdentity(logout.userId, { isLoggedIn: true, userId: 42 });
+  assert.deepEqual(relogin, { userId: 42, shouldMerge: true });
+
+  // Duplicate notifications while continuously signed in remain idempotent.
+  assert.deepEqual(
+    transitionAuthIdentity(relogin.userId, { isLoggedIn: true, userId: 42 }),
+    { userId: 42, shouldMerge: false },
+  );
 });
 
 test("auth merge: newer account save wins and memory is backed up", () => {
