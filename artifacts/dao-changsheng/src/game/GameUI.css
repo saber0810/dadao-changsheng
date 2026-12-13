@@ -1090,3 +1090,13 @@
 @media (prefers-reduced-motion: reduce){
   .game-ui *, .game-ui *::before, .game-ui *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+/* P7 art */
+.p7-scene{background-size:cover;background-position:center}
+.p7-hero,.p7-monster,.p7-fox{object-fit:contain;max-width:100%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.cultivator-illustration{height:min(46vh,420px)}
+.combatant-ink-player,.combatant-ink-beast{height:min(34vh,300px)}
+.victory-beast{height:min(36vh,320px)}
+.p7-fox{height:min(42vh,380px)}
+.fox-sanctuary{background-image:linear-gradient(rgba(10,20,18,.15),rgba(10,20,18,.45)),none;background-size:cover;background-position:center}
+@media (max-width:680px){.cultivator-illustration{height:38vh}.combatant-ink-player,.combatant-ink-beast{height:26vh}.p7-fox{height:34vh}}
+@media (prefers-reduced-motion:reduce){.p7-hero,.p7-monster,.p7-fox{animation:none!important;transition:none!important}}

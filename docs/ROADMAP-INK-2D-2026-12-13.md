@@ -63,3 +63,6 @@
 - [ ] reduced-motion：動畫停止或降至非動態。
 - [ ] 舊存檔可載入；不清除 localStorage／雲端存檔。
 - [ ] 使用者實機確認後，才進入下一里程碑。
+
+## P7 全面美術重製（2026-12-13）
+Art Bible `docs/ART-BIBLE-P7-2026-12-13.md`。Runway/FLUX/Krea 原創素材：主角黑白水墨長袍待機/攻擊/施法/受擊各4幀+勝利8幀、靈狐五階段、黑金妖獸8隻、7場景分層。整合 GameUI（修行/戰鬥/勝利/奇遇/靈狐），整幀 contain 無失真，reduced-motion。測試58/58、typecheck/build通過。已知：靈狐尾數近似、無實機驗收。
