@@ -774,3 +774,38 @@
 @media (prefers-reduced-motion: reduce) {
   .ink-path-spell circle, .ink-path-body path { animation: none !important; }
 }
+
+
+/* M3: breakthrough ceremony, driven by the real success log and purely visual. */
+.mountain-art.breakthrough-scene { isolation: isolate; }
+.breakthrough-vision { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; }
+.breakthrough-scene .breakthrough-vision { animation: breakthrough-scene-in 3.6s ease-out both; }
+.breakthrough-vision > span {
+  position: absolute; left: 50%; top: 58%; width: 118px; height: 118px;
+  border: 2px solid rgba(226,204,151,.9); border-radius: 50%;
+  box-shadow: 0 0 22px rgba(219,190,124,.45), inset 0 0 18px rgba(219,190,124,.22);
+  transform: translate(-50%,-50%) scale(.15);
+  animation: breakthrough-ring 2.2s cubic-bezier(.12,.7,.25,1) both;
+}
+.breakthrough-vision > i {
+  position: absolute; left: 50%; top: 0; width: 2px; height: 100%;
+  background: linear-gradient(180deg,transparent,rgba(255,250,219,.85),rgba(210,187,132,.55),transparent);
+  transform: translateX(-50%) scaleY(.05);
+  transform-origin: center;
+  animation: breakthrough-light 1.7s .2s ease-out both;
+}
+.breakthrough-vision > b {
+  position: absolute; left: 50%; top: 58%; width: 70%; height: 70%;
+  background: radial-gradient(ellipse,rgba(249,233,187,.48),rgba(219,202,157,.12) 42%,transparent 72%);
+  transform: translate(-50%,-50%) scale(.2);
+  animation: breakthrough-aura 2.5s ease-out both;
+}
+@keyframes breakthrough-scene-in { 0% { opacity: 0; } 12% { opacity: 1; } 72% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes breakthrough-ring { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.15) rotate(-35deg); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(2.2) rotate(65deg); } }
+@keyframes breakthrough-light { 0% { opacity: 0; transform: translateX(-50%) scaleY(.05); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateX(-50%) scaleY(1); } }
+@keyframes breakthrough-aura { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.2); } 28% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .breakthrough-scene .breakthrough-vision, .breakthrough-vision > span,
+  .breakthrough-vision > i, .breakthrough-vision > b { animation: none !important; }
+  .breakthrough-scene .breakthrough-vision { opacity: 0 !important; }
+}
