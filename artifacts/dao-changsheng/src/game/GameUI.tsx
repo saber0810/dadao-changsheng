@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { getBreakthroughRequirement, getRealmName } from "./engine";
 import { deriveBattlePresentation } from "./battlePresentation";
+import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation } from "./cultivationPresentation";
 import type { GameUIProps, GameView, CultivationPath, GameAction, GameItem, GameState } from "./types";
 import { InkBeast, InkCultivator } from "./InkArt";
 import "./GameUI.css";
@@ -169,8 +170,9 @@ export function GameUI(props: GameUIProps) {
     (active, realm, index) => (state.realmIndex >= realm.start ? index : active),
     0,
   );
-  const breakthroughSuccess =
-    state.log[0]?.text.startsWith("突破成功！") && Date.now() - state.log[0].time < 6_000;
+  const cultFx = deriveCultivationPresentation(state, Date.now());
+  const lootFx = deriveLootPresentation(state, Date.now());
+  const breakthroughSuccess = cultFx.phase === "breakthrough-success" || cultFx.phase === "breakthrough-major";
   const logItems = state.log.slice(0, 8);
   const action = (a: GameAction) => onAction(a);
   const combatStyle = state.path === "劍修" ? "sword" : state.path === "法修" ? "spell" : "body";
@@ -181,7 +183,7 @@ export function GameUI(props: GameUIProps) {
   const renderCultivation = () => <div className="g-page">
     <SectionHeader index="壹" title="靜室修行" sub="心神歸一，吐納天地靈息。" />
     <div className="g-hero-panel">
-      <div className={`mountain-art ${breakthroughSuccess ? "breakthrough-scene" : ""}`}><div key={breakthroughSuccess ? state.log[0]?.id : "calm"} className="breakthrough-vision" aria-hidden="true"><span /><i /><b /></div><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator path={state.path} className="cultivator-illustration" /></div>
+      <div className={`mountain-art cult-phase-${cultFx.phase} ${breakthroughSuccess ? "breakthrough-scene" : ""}`} data-testid="cultivation-scene" data-phase={cultFx.phase}><div className="qi-orbit" aria-hidden="true"><span /><span /><span /><i /></div><div key={breakthroughSuccess ? state.log[0]?.id : "calm"} className="breakthrough-vision" aria-hidden="true"><span /><i /><b /></div><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator path={state.path} className="cultivator-illustration" /></div>
       <div className="hero-summary">
         <div className="g-kicker">道友 · 靈根：{state.spiritRoot}</div>
         <h2>{state.name}<small> · {state.path}</small></h2>
@@ -192,7 +194,7 @@ export function GameUI(props: GameUIProps) {
     <div className="g-main-grid">
       <Panel title="吐納周天" eyebrow="修行進度">
         <p className="g-prose">靈氣循經脈運轉，積累至圓滿方可叩關。修行中的每一刻，皆不曾虛度。</p>
-        <div className="training-status"><span className={`status-dot ${state.training ? "is-on" : ""}`} /><b>{state.training ? "正在吐納" : "暫歇調息"}</b><span>{state.training ? "靈氣流轉中" : "天地靈息靜候召引"}</span></div>
+        <div className="training-status"><span className={`status-dot ${state.training ? "is-on" : ""}`} /><b>{state.training ? "正在吐納" : "暫歇調息"}</b><span>{state.training ? `靈氣流轉中 · 每秒 +${cultFx.trainingRate.toFixed(2)} 修為` : "天地靈息靜候召引"}</span></div>
         <ActionButton onClick={() => action({ type: "training.toggle" })} kind={state.training ? "quiet" : "primary"} data-testid="button-toggle-training">{state.training ? <><Activity size={16} /> 暫停修行</> : <><Play size={16} /> 開始吐納</>}</ActionButton>
       </Panel>
       <Panel title="叩關條件" eyebrow="境界突破">
@@ -200,6 +202,8 @@ export function GameUI(props: GameUIProps) {
         <Meter label="修為" value={state.cultivation} max={breakthrough.cultivation} />
         <div className="requirement-row"><span>修為需求</span><b>{Math.floor(state.cultivation).toLocaleString()} / {breakthrough.cultivation.toLocaleString()}</b></div>
         <div className="requirement-row"><span>靈石需求</span><b>{state.stones.toLocaleString()} / {breakthrough.stones.toLocaleString()}</b></div>
+        {cultFx.phase === "ready" && <div className="breakthrough-ready-note" role="status" data-testid="breakthrough-ready">{cultFx.nextIsMajor ? `大境界將至：${cultFx.nextRealmName}，靈氣已蓄勢待發。` : "靈氣圓滿，可以叩關。"}</div>}
+        {cultFx.phase === "breakthrough-blocked" && <div className="breakthrough-blocked-note" role="status" data-testid="breakthrough-blocked">叩關未成：尚缺修為 {cultFx.missingCultivation}、靈石 {cultFx.missingStones}，根基未損。</div>}
         <ActionButton onClick={() => action({ type: "breakthrough" })} kind="gold" disabled={!canBreakthrough} data-testid="button-breakthrough"><Sparkles size={16} /> {canBreakthrough ? "嘗試突破" : "條件未滿"}</ActionButton>
       </Panel>
     </div>
@@ -261,13 +265,15 @@ export function GameUI(props: GameUIProps) {
     const consumables = state.inventory.filter(item => item.kind === "pill" || item.kind === "material");
     const ItemRow = ({ item }: { item: GameItem }) => <article className={`item-row rarity-${item.rarity}`} key={item.id}>
       <div className="item-glyph">{item.kind === "weapon" ? <Sword size={18} /> : item.kind === "armor" ? <Shield size={18} /> : item.kind === "pill" ? <Leaf size={18} /> : <Sparkles size={18} />}</div>
-      <div className="item-info"><div><b>{item.name}</b><span className="rarity-tag">{item.rarity}</span></div><p>{item.description}</p><div className="item-bonuses">{item.attack !== undefined && <span>攻擊 +{item.attack}</span>}{item.defense !== undefined && <span>防禦 +{item.defense}</span>}{item.maxHp !== undefined && <span>氣血 +{item.maxHp}</span>}<span>持有 {item.quantity}</span></div></div>
+      <div className="item-info"><div><b>{item.name}</b><span className="rarity-tag">{item.rarity}</span></div><p>{item.description}</p><div className="item-bonuses">{item.attack !== undefined && <span>攻擊 +{item.attack}</span>}{item.defense !== undefined && <span>防禦 +{item.defense}</span>}{item.maxHp !== undefined && <span>氣血 +{item.maxHp}</span>}<span>持有 {item.quantity}</span>{!item.equipped && (item.kind === "weapon" || item.kind === "armor" || item.kind === "accessory") && (() => { const cur = state.inventory.find(i => i.equipped && i.kind === item.kind); const d = compareEquipment(item, cur); return d.total !== 0 ? <span className={d.total > 0 ? "compare-up" : "compare-down"}>較目前 {d.total > 0 ? "+" : ""}{d.total}</span> : null; })()}</div></div>
       <div className="item-actions">{item.equipped ? <span className="equipped"><Check size={13} /> 已裝備</span> : item.kind === "weapon" || item.kind === "armor" || item.kind === "accessory" ? <ActionButton kind="quiet small" onClick={() => action({ type: "inventory.equip", itemId: item.id })} data-testid={`button-equip-${item.id}`}>裝備</ActionButton> : item.kind === "pill" ? <ActionButton kind="quiet small" onClick={() => action({ type: "inventory.use", itemId: item.id })} data-testid={`button-use-${item.id}`}>使用</ActionButton> : null}</div>
     </article>;
     return <div className="g-page"><SectionHeader index="參" title="乾坤行囊" sub="所得皆是機緣，善用方能化作修為。" />
       <div className="inventory-summary"><div><Backpack size={19} /><span>行囊所藏</span></div><b>{state.inventory.reduce((sum, item) => sum + item.quantity, 0)} <small>件物品</small></b><span className="inventory-wallet">靈石 <strong>{state.stones.toLocaleString()}</strong></span></div>
-      <Panel title="法器與衣裝" eyebrow="裝備"><div className="item-list">{equipment.length ? equipment.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">尚未收納法器衣裝。妖物或許藏有機緣。</div>}</div></Panel>
-      <Panel title="丹藥與材料" eyebrow="珍藏"><div className="item-list">{consumables.length ? consumables.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">此處尚空，遊歷山野或可有所斬獲。</div>}</div></Panel>
+      {lootFx.recentDrop && <div className={`drop-banner drop-tier-${lootFx.recentDrop.tier}`} role="status" data-testid="drop-banner"><Sparkles size={16} /> 新得{lootFx.recentDrop.rarity}法器「{lootFx.recentDrop.name}」{lootFx.recentDrop.comparison && lootFx.recentDrop.comparison.total !== 0 ? `（較目前裝備 ${lootFx.recentDrop.comparison.total > 0 ? "+" : ""}${lootFx.recentDrop.comparison.total}）` : ""}</div>}
+      {lootFx.recentlyEquipped && <div className="equip-banner" role="status" data-testid="equip-banner"><Check size={15} /> 已裝備「{lootFx.recentlyEquipped}」，道體氣息一新。</div>}
+      <Panel title={`法器與衣裝（${equipment.length}）`} eyebrow="裝備"><div className="item-list">{equipment.length ? equipment.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">尚未收納法器衣裝。妖物或許藏有機緣。</div>}</div></Panel>
+      <Panel title={`丹藥與材料（${consumables.length}）`} eyebrow="珍藏"><div className="item-list">{consumables.length ? consumables.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">此處尚空，遊歷山野或可有所斬獲。</div>}</div></Panel>
       <p className="g-note"><LockKeyhole size={14} /> 裝備更換後的道體數值，將隨遊戲狀態更新。</p>
     </div>;
   };
@@ -323,7 +329,7 @@ export function GameUI(props: GameUIProps) {
         <nav className="g-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }, i) => <button className={`g-nav-item ${view === id ? "current" : ""}`} key={id} onClick={() => onNavigate(id)} data-testid={`nav-${id}`}><span className="nav-index">{String(i + 1).padStart(2, "0")}</span><Icon size={17} /><span>{label}</span>{view === id && <ChevronRight size={14} className="nav-chevron" />}</button>)}</nav>
         <div className="sidebar-footer"><div className="footer-cloud">雲深處</div><span>心有所向，長生可期</span></div>
       </aside>
-      <div className="g-content">{breakthroughSuccess && <div className="breakthrough-success" role="status" data-testid="status-breakthrough"><Sparkles size={16} />突破成功，已臻 {realmName(state.realmIndex)}！</div>}<div className="g-mobile-heading"><span className="g-kicker">{currentView.label} · 山河修行錄</span><div className="g-mobile-actions"><button onClick={() => setShowPaste(true)} data-testid="button-mobile-restore"><Upload size={14} />還原</button><button onClick={onExport} data-testid="button-mobile-save"><Download size={14} />備份</button></div></div>{content[view] ? content[view]() : renderCultivation()}</div>{backupDialog}
+      <div className="g-content">{breakthroughSuccess && <div className="breakthrough-success" role="status" data-testid="status-breakthrough"><Sparkles size={16} />{cultFx.phase === "breakthrough-major" ? `大境界突破！已臻 ${realmName(state.realmIndex)}，天地異象！` : `突破成功，已臻 ${realmName(state.realmIndex)}！`}</div>}<div className="g-mobile-heading"><span className="g-kicker">{currentView.label} · 山河修行錄</span><div className="g-mobile-actions"><button onClick={() => setShowPaste(true)} data-testid="button-mobile-restore"><Upload size={14} />還原</button><button onClick={onExport} data-testid="button-mobile-save"><Download size={14} />備份</button></div></div>{content[view] ? content[view]() : renderCultivation()}</div>{backupDialog}
     </div>
     {restoreDialog}
     <nav className="g-mobile-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={view === id ? "current" : ""} data-testid={`mobile-nav-${id}`}><Icon size={18} /><span>{label}</span></button>)}</nav>

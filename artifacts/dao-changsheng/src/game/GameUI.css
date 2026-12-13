@@ -949,3 +949,25 @@
   .damage-float { opacity: 1; }
   .victory-beast { opacity: .35; }
 }
+
+/* P2 cultivation qi circulation / breakthrough states (real-event driven) */
+.qi-orbit{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+.cult-phase-training .qi-orbit,.cult-phase-ready .qi-orbit{opacity:1}
+.qi-orbit span{position:absolute;left:50%;top:58%;border:1px solid rgba(122,158,126,.55);border-radius:50%;transform:translate(-50%,-50%)}
+.qi-orbit span:nth-child(1){width:150px;height:150px;animation:qi-spin 14s linear infinite;border-style:dashed}
+.qi-orbit span:nth-child(2){width:210px;height:210px;animation:qi-spin-rev 22s linear infinite;border-color:rgba(174,137,81,.4)}
+.qi-orbit span:nth-child(3){width:96px;height:96px;animation:qi-pulse 2.6s ease-in-out infinite}
+.qi-orbit i{position:absolute;left:50%;top:58%;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle,#fff8e1,#c9a45c);transform:translate(-50%,-50%);animation:qi-pulse 2.6s ease-in-out infinite}
+.cult-phase-ready .qi-orbit span{border-color:rgba(201,164,92,.85)}
+.cult-phase-breakthrough-major .breakthrough-vision{filter:saturate(1.6)}
+@keyframes qi-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes qi-spin-rev{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+@keyframes qi-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.breakthrough-ready-note{padding:9px 12px;margin-bottom:10px;color:#80633a;background:#f5eedf;border:1px solid #d6c49e;font:600 12px var(--serif);animation:qi-pulse 1.8s ease-in-out infinite}
+.breakthrough-blocked-note{padding:9px 12px;margin-bottom:10px;color:#8a4b3a;background:#f7ece6;border:1px solid #dfc2b4;font:600 12px var(--serif)}
+/* P3 loot / equip presentation */
+.drop-banner,.equip-banner{display:flex;align-items:center;gap:8px;padding:11px 14px;margin-bottom:14px;font:600 13px var(--serif);border:1px solid #d8d2c2;background:#faf6e9;color:#6d5a35;animation:breakthrough-arrive .45s both}
+.drop-tier-1{border-color:#b9c4a8}.drop-tier-2{border-color:#d6c19d;box-shadow:0 0 18px rgba(201,164,92,.45)}
+.drop-tier-3{border-color:#c9a45c;box-shadow:0 0 26px rgba(201,164,92,.7);animation:breakthrough-arrive .45s both,qi-pulse 1.6s ease-in-out infinite}
+.compare-up{color:#4d7a52;font-weight:700}.compare-down{color:#a05545}
+@media (prefers-reduced-motion: reduce){.qi-orbit span,.qi-orbit i,.breakthrough-ready-note,.drop-banner{animation:none!important}}

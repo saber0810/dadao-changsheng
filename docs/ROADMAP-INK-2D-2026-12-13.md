@@ -18,7 +18,11 @@
 - [x] 修行者／妖獸／靈狐待機動態與 reduced-motion 降動態。
 - [x] 戰鬥事件受擊回饋、劍修／法修／體修技能視覺特效、Boss 登場動態。
 - [x] P1 戰鬥動畫完整化（`battlePresentation.ts` 純呈現層，真實 log／battleClock 驅動，不改傷害、掉落、存檔 schema）：妖獸蓄力預警（反擊排程前一 tick）、妖獸攻擊撲擊與命中、玩家受傷反應與傷害飄字、玩家普攻／技能完整演出（技能名橫幅＋流派特效）、妖獸死亡消散、首領勝利印章演出、真實獎勵展示（修為／靈石／法器）、下一敵銜接倒數、撤退橫幅。新增 8 項呈現層測試（總計 45）。
-- [ ] 修行突破、掉落、遊歷奇遇與靈狐階段演出尚未完成（P2–P5）。
+- [x] P2 修行與境界視覺（`cultivationPresentation.ts` 真實狀態/log 驅動）：吐納靈氣循環光環、每秒修為速率、圓滿蓄勢提示、突破成功/大境界（築基/金丹/元嬰/化神/渡劫/飛昇）差異化儀式、叩關未成缺額回饋；不改機率/消耗/存檔，reduced-motion 支援。
+- [x] P3 裝備與掉落演出（同呈現層）：新掉落橫幅依品階光效（凡/良/珍/靈）、與目前裝備屬性比較、穿戴回饋、背包分類計數與空狀態；顯示對應真實掉落 log。
+- [ ] 遊歷奇遇與靈狐階段演出尚未完成（P4–P5）。
+- P1 最終驗收：遠端 HEAD 查證含 `41d6e4a9`，CI Run #24 success（ChatGPT 獨立確認）；本環境無 Chromium/Playwright/瀏覽器自動化，未做瀏覽器 E2E 與實機驗收，不假稱通過，待 Preview 實機驗證。
+- P2/P3 驗證：單元測試 48/48、typecheck、production build 通過，產物含新 phase 類別。
 - P1 驗證紀錄：單元測試 45/45、typecheck、production build 通過；建置產物含新 phase 類別。未做瀏覽器實機／PlayDrop Preview 驗收（本環境無瀏覽器自動化工具），不冒充實機測試。
 - 驗證紀錄：GitHub Actions run #14（commit `71350d2`）的單元測試、TypeScript、Production Build 均成功；其後新增流派外觀與效果重播修正，需由下一輪 CI 再驗證。尚未做最新版本的桌面／手機實機驗收，亦未上傳 Preview。
 
