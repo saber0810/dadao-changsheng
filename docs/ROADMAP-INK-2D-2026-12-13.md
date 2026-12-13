@@ -71,13 +71,8 @@ Art Bible `docs/ART-BIBLE-P7-2026-12-13.md`。Runway/FLUX/Krea 原創素材：�
 移除舊 CSS 幾何（圓圈/幾何山/松字/qi-orbit）DOM 與顯示；戰鬥角色放大至 300px（手機 215px）完整 contain，資訊改宣紙底板高對比；遊歷場景單一完整圖在上、說明底板在下不拼接；靈狐場景僅在狐圖區、詳情淺色底板深字；修行場景加高主角置中完整不裁切；頂欄實底、移除重複手機標題列避免重疊。測試 59/59、typecheck/build 通過；無瀏覽器實機驗收，待陛下 0.1.8 確認。
 
 
-## P7.2 首階段美術程式整合（2026-12-13）
+## P7.2 審查更正（2026-12-13）
 
-- 主角：`HeroSprite`，月白／青墨多層法衣、髮束飄帶、金玉飾件、飛劍；idle / attack / cast / hurt / victory 狀態由既有戰鬥 phase 驅動，動畫尊重 reduced-motion。
-- 靈狐：`FoxSprite`，依真實 companion level 呈現 1–9 尾分階、額印／靈環／靈光；pet / feed / gift 反應只讀既有真實互動狀態。
-- 妖獸：`MonsterSprite`，依 stage 與 isBoss 呈現普通妖獸／黑金妖王；不更動敵人資料與戰鬥公式。
-- 場景：`SceneArt`，修行、突破、戰鬥、靈泉、石壁、妖獸突襲、森林七種 SVG 分層山水場景；直接整合至修行／戰鬥／勝利／遊歷／靈狐頁。
-- 特效：`SkillEffect`，劍氣、法陣、命中衝擊、突破光柱；戰鬥特效依流派與真實 skill phase 顯示。
-- 根因修正：原 `ArtAssets.tsx` 以 URL proxy 指向大量 `public/art/*` 檔案，但 `artData.ts` 實際僅含一個 fox stage-1 圖檔；`extract-art.mjs` 只會輸出該一個檔案，故其他主角／場景／妖獸路徑並無對應產物。P7.2 改為原創內嵌 SVG 元件，消除對不存在路徑與外部圖片主機的依賴。
-- 修改檔案：`ArtAssets.tsx`、`GameUI.tsx`、`GameUI.css`、`uiQuality.test.ts`。
-- 驗收限制：這是可直接執行的第一階段原創向量美術整合，不等同最終逐格手繪／骨架動畫或高解析點陣原畫；下一輪仍需在實機 Preview 檢查構圖、細節辨識、尺寸與效能，再決定是否以分層高解析圖替換個別 SVG。CI 需確認 tests/typecheck/build 全數通過；尚未完成手機實機驗收，不得宣稱完成。
+- 本輪檢查確認 `artData.ts` 含 54 個 WebP 素材，涵蓋主角 24 幀、靈狐 8 張、妖獸 8 張、場景 14 張；`extract-art.mjs` 建置時會輸出 54 個檔案。先前誤判素材缺失，並短暫以 SVG 替代既有素材，已立即撤回該替代方案，恢復原本高解析精靈圖管線。
+- 不應將本輪短暫 SVG 改動視為正式美術交付；目前回到原始素材與動畫系統。接續工作應直接檢視 54 張圖的實際視覺品質、畫面構圖與動畫連續性，再針對低品質素材重新生成並替換對應 artData，而不是用簡化向量圖取代。
+- 本次更正後仍須以最新 HEAD 的 CI 確認 tests/typecheck/build；不宣稱已完成 Preview 或實機驗收。
