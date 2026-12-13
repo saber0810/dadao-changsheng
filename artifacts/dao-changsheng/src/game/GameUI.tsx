@@ -180,7 +180,7 @@ export function GameUI(props: GameUIProps) {
   const renderCultivation = () => <div className="g-page">
     <SectionHeader index="壹" title="靜室修行" sub="心神歸一，吐納天地靈息。" />
     <div className="g-hero-panel">
-      <div className="mountain-art"><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator path={state.path} className="cultivator-illustration" /></div>
+      <div className={`mountain-art ${breakthroughSuccess ? "breakthrough-scene" : ""}`}><div key={breakthroughSuccess ? state.log[0]?.id : "calm"} className="breakthrough-vision" aria-hidden="true"><span /><i /><b /></div><div className="sun-disc" /><div className="mountain-layer back" /><div className="mountain-layer mid" /><div className="mountain-layer front" /><div className="mist mist-a" /><div className="mist mist-b" /><InkCultivator path={state.path} className="cultivator-illustration" /></div>
       <div className="hero-summary">
         <div className="g-kicker">道友 · 靈根：{state.spiritRoot}</div>
         <h2>{state.name}<small> · {state.path}</small></h2>
