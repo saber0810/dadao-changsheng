@@ -111,6 +111,8 @@ export interface GameUIProps {
   onAction: (action: GameAction) => void;
   onExport: () => void;
   onImportFile: (contents: string) => void;
+  backupText: string | null;
+  onCloseBackup: () => void;
   onDismissOffline: () => void;
   onDismissNotice: () => void;
   notice?: string | null;
