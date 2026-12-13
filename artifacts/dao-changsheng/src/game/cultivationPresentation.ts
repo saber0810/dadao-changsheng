@@ -48,13 +48,42 @@ export function deriveCultivationPresentation(state: GameState, now: number): Cu
   };
 }
 
-export interface EquipmentComparison { attack: number; defense: number; maxHp: number; total: number }
+export interface EquipmentComparison { attack: number; defense: number; maxHp: number }
 
+/**
+ * Per-stat deltas only. Deliberately no summed "total"/score: attack,
+ * defense and HP are not interchangeable, and no balance-validated
+ * composite rating exists, so the UI shows ΔATK / ΔDEF / ΔHP separately.
+ */
 export function compareEquipment(item: GameItem, equipped: GameItem | undefined): EquipmentComparison {
-  const attack = (item.attack ?? 0) - (equipped?.attack ?? 0);
-  const defense = (item.defense ?? 0) - (equipped?.defense ?? 0);
-  const maxHp = (item.maxHp ?? 0) - (equipped?.maxHp ?? 0);
-  return { attack, defense, maxHp, total: attack + defense + maxHp };
+  return {
+    attack: (item.attack ?? 0) - (equipped?.attack ?? 0),
+    defense: (item.defense ?? 0) - (equipped?.defense ?? 0),
+    maxHp: (item.maxHp ?? 0) - (equipped?.maxHp ?? 0),
+  };
+}
+
+export interface EquipmentDeltaEntry {
+  key: "attack" | "defense" | "maxHp";
+  label: "ΔATK" | "ΔDEF" | "ΔHP";
+  value: number;
+  tone: "up" | "down" | "flat";
+  text: string;
+}
+
+export function equipmentDeltaEntries(cmp: EquipmentComparison): EquipmentDeltaEntry[] {
+  const rows: Array<[EquipmentDeltaEntry["key"], EquipmentDeltaEntry["label"], number]> = [
+    ["attack", "ΔATK", cmp.attack],
+    ["defense", "ΔDEF", cmp.defense],
+    ["maxHp", "ΔHP", cmp.maxHp],
+  ];
+  return rows.map(([key, label, value]) => ({
+    key,
+    label,
+    value,
+    tone: value > 0 ? "up" : value < 0 ? "down" : "flat",
+    text: `${label} ${value > 0 ? "+" : ""}${value}`,
+  }));
 }
 
 export interface LootPresentation {

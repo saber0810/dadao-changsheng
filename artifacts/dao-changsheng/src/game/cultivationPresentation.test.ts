@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyAction, createNewGame, getBreakthroughRequirement } from "./engine";
-import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation } from "./cultivationPresentation";
+import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation, equipmentDeltaEntries } from "./cultivationPresentation";
 
 const NOW = 1_700_000_000_000;
 
@@ -41,5 +41,26 @@ test("P3: recent drop, rarity tier, comparison and equip feedback from real logs
   assert.equal(deriveLootPresentation(s, NOW + 60_000).recentDrop, null);
   const equipped = applyAction(s, { type: "inventory.equip", itemId: "drop1" }, NOW + 1000);
   assert.equal(deriveLootPresentation(equipped, NOW + 1000).recentlyEquipped, "玄鐵重刃");
-  assert.deepEqual(compareEquipment(blade, undefined), { attack: 14, defense: 0, maxHp: 0, total: 14 });
+  assert.deepEqual(compareEquipment(blade, undefined), { attack: 14, defense: 0, maxHp: 0 });
+});
+
+test("P3 fix: per-stat deltas shown separately, no composite total, presentation mutates nothing", () => {
+  const equipped = { id: "cur", name: "舊甲", kind: "armor" as const, rarity: "良品" as const, description: "x", quantity: 1, attack: 2, defense: 9, maxHp: 40, equipped: true };
+  const candidate = { id: "new", name: "新甲", kind: "armor" as const, rarity: "珍品" as const, description: "x", quantity: 1, attack: 7, defense: 4, maxHp: 40 };
+  const cmp = compareEquipment(candidate, equipped);
+  assert.deepEqual(cmp, { attack: 5, defense: -5, maxHp: 0 });
+  assert.equal("total" in cmp, false);
+  assert.deepEqual(equipmentDeltaEntries(cmp).map(e => [e.text, e.tone]), [
+    ["ΔATK +5", "up"], ["ΔDEF -5", "down"], ["ΔHP 0", "flat"],
+  ]);
+  // Presentation layer is read-only: state, items and derived stats unchanged.
+  let s = createNewGame("測試", "劍修", NOW);
+  s = { ...s, inventory: [equipped, candidate],
+    log: [{ id: "l9", time: NOW, text: "尋得珍品法器「新甲」。", kind: "loot" as const }] };
+  const before = JSON.stringify(s);
+  const loot = deriveLootPresentation(s, NOW);
+  deriveCultivationPresentation(s, NOW);
+  equipmentDeltaEntries(compareEquipment(candidate, equipped));
+  assert.equal(JSON.stringify(s), before);
+  assert.deepEqual(loot.recentDrop?.comparison, { attack: 5, defense: -5, maxHp: 0 });
 });

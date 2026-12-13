@@ -20,9 +20,13 @@
 - [x] P1 戰鬥動畫完整化（`battlePresentation.ts` 純呈現層，真實 log／battleClock 驅動，不改傷害、掉落、存檔 schema）：妖獸蓄力預警（反擊排程前一 tick）、妖獸攻擊撲擊與命中、玩家受傷反應與傷害飄字、玩家普攻／技能完整演出（技能名橫幅＋流派特效）、妖獸死亡消散、首領勝利印章演出、真實獎勵展示（修為／靈石／法器）、下一敵銜接倒數、撤退橫幅。新增 8 項呈現層測試（總計 45）。
 - [x] P2 修行與境界視覺（`cultivationPresentation.ts` 真實狀態/log 驅動）：吐納靈氣循環光環、每秒修為速率、圓滿蓄勢提示、突破成功/大境界（築基/金丹/元嬰/化神/渡劫/飛昇）差異化儀式、叩關未成缺額回饋；不改機率/消耗/存檔，reduced-motion 支援。
 - [x] P3 裝備與掉落演出（同呈現層）：新掉落橫幅依品階光效（凡/良/珍/靈）、與目前裝備屬性比較、穿戴回饋、背包分類計數與空狀態；顯示對應真實掉落 log。
-- [ ] 遊歷奇遇與靈狐階段演出尚未完成（P4–P5）。
+- [x] P3 修正（ChatGPT 審查）：裝備比較改 ΔATK／ΔDEF／ΔHP 分列正負色，移除三者相加 total、不建綜合評分；reduced-motion 涵蓋 equip-banner／drop-banner／qi-orbit 動畫與 transition；新增 Δ 分列與呈現層不改數值測試。
+- [x] P4 遊歷與隨機奇遇（`adventurePresentation.ts` 真實 adventure 狀態/log 驅動）：遇敵（妖獸突襲）／獲得資源（靈泉悟道、石壁遺藏）／特殊事件（林間靈果）差異化水墨印章與場景色調、結果獎勵標籤由真實結果文字解析、探索冷卻進度、戰鬥中阻擋提示與迎戰入口。引擎無專屬奇遇歷史紀錄，奇遇回顧僅呈現真實 log（上限 60 筆）中仍存在的 adventure 事件，不捏造歷史；不改機率/獎勵/存檔，reduced-motion 支援。新增 4 項測試。
+- [x] P5 靈狐／靈獸系統（`companionPresentation.ts` 真實 companion 狀態/log 驅動）：待機呼吸與尾巴擺動、輕撫蹭手／餵食搖尾／贈禮跳躍差異化反應與愛心上浮、親密階級標籤與距下一階進度、階段外觀（尾數＝真實等級 1–5，2 階光環、3 階靈鈴、4 階額印、5 階靈光環）、互動冷卻與不可用原因提示。輕撫／餵食／贈禮皆為既有引擎動作與既有親密數值，未新增經濟或機率；不改存檔，reduced-motion 支援。
+- [x] P6 整體 UI 品質（靜態／CSS 審查修復，無瀏覽器 E2E）：小按鈕／技能／裝備／備份／關閉鈕／文字連結觸控目標提升至 ≥44px（手機底欄 52px）、導覽 aria-current、Meter progressbar 語意、流派選擇 aria-pressed、存檔狀態列（真實 lastSeenAt）、loading 樣式、空狀態間距、字級下限、focus-visible 強化、手機 safe-area（頂欄 inset-top、底欄 inset-bottom、內容底部留白 112px+safe-area 不遮按鈕）、水平溢位防護、reduced-motion 全域停用動畫。新增 3 項靜態 UI 品質測試。未做瀏覽器／實機驗證，待 Preview 驗收。
 - P1 最終驗收：遠端 HEAD 查證含 `41d6e4a9`，CI Run #24 success（ChatGPT 獨立確認）；本環境無 Chromium/Playwright/瀏覽器自動化，未做瀏覽器 E2E 與實機驗收，不假稱通過，待 Preview 實機驗證。
 - P2/P3 驗證：單元測試 48/48、typecheck、production build 通過，產物含新 phase 類別。
+- P3 修正＋P4＋P5 驗證：單元測試 55/55（含 Δ 分列、呈現層不改數值、真實引擎四奇遇事件、靈狐階段與三種互動反應），typecheck／build 見本輪交付報告。
 - P1 驗證紀錄：單元測試 45/45、typecheck、production build 通過；建置產物含新 phase 類別。未做瀏覽器實機／PlayDrop Preview 驗收（本環境無瀏覽器自動化工具），不冒充實機測試。
 - 驗證紀錄：GitHub Actions run #14（commit `71350d2`）的單元測試、TypeScript、Production Build 均成功；其後新增流派外觀與效果重播修正，需由下一輪 CI 再驗證。尚未做最新版本的桌面／手機實機驗收，亦未上傳 Preview。
 

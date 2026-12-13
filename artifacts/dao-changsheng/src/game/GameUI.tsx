@@ -7,7 +7,9 @@ import {
 } from "lucide-react";
 import { getBreakthroughRequirement, getRealmName } from "./engine";
 import { deriveBattlePresentation } from "./battlePresentation";
-import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation } from "./cultivationPresentation";
+import { compareEquipment, deriveCultivationPresentation, deriveLootPresentation, equipmentDeltaEntries, type EquipmentComparison } from "./cultivationPresentation";
+import { deriveAdventurePresentation } from "./adventurePresentation";
+import { deriveCompanionPresentation } from "./companionPresentation";
 import type { GameUIProps, GameView, CultivationPath, GameAction, GameItem, GameState } from "./types";
 import { InkBeast, InkCultivator } from "./InkArt";
 import "./GameUI.css";
@@ -57,7 +59,7 @@ function Stat({ label, value, icon }: { label: string; value: ReactNode; icon?: 
 function Meter({ label, value, max, tone = "jade", suffix }: { label: string; value: number; max: number; tone?: string; suffix?: string }) {
   return <div className="g-meter">
     <div className="g-meter-head"><span>{label}</span><b>{value.toLocaleString()}{suffix ?? ""}<i> / {max.toLocaleString()}</i></b></div>
-    <div className="g-track"><span className={`g-fill ${tone}`} style={{ width: `${pct(value, max)}%` }} /></div>
+    <div className="g-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)}><span className={`g-fill ${tone}`} style={{ width: `${pct(value, max)}%` }} /></div>
   </div>;
 }
 function Panel({ title, eyebrow, children, className = "" }: { title: string; eyebrow?: string; children: ReactNode; className?: string }) {
@@ -65,6 +67,11 @@ function Panel({ title, eyebrow, children, className = "" }: { title: string; ey
 }
 function ActionButton({ children, onClick, kind = "primary", disabled, ...props }: { children: ReactNode; onClick: () => void; kind?: string; disabled?: boolean; "data-testid"?: string }) {
   return <button className={`g-button ${kind}`} onClick={onClick} disabled={disabled} {...props}>{children}</button>;
+}
+/** Per-stat equipment deltas (ΔATK/ΔDEF/ΔHP); no composite score. */
+function DeltaChips({ comparison }: { comparison: EquipmentComparison }) {
+  return <span className="delta-chips" aria-label="與目前裝備的屬性差異">{equipmentDeltaEntries(comparison).map(entry =>
+    <span key={entry.key} className={`delta-chip compare-${entry.tone}`} data-delta={entry.key}>{entry.text}</span>)}</span>;
 }
 function SectionHeader({ index, title, sub }: { index: string; title: string; sub: string }) {
   return <header className="g-section-head"><span className="g-kicker">{index} / 修行手札</span><h1>{title}</h1><p>{sub}</p></header>;
@@ -149,7 +156,7 @@ export function GameUI(props: GameUIProps) {
       <div className="g-label path-label">選擇修行之道</div>
       <div className="path-options">{(["劍修", "法修", "體修"] as CultivationPath[]).map((p, i) => {
         const Icon = [Sword, WandSparkles, Shield][i];
-        return <button key={p} className={`path-choice ${path === p ? "selected" : ""}`} onClick={() => setPath(p)} data-testid={`path-${p}`}>
+        return <button key={p} type="button" aria-pressed={path === p} className={`path-choice ${path === p ? "selected" : ""}`} onClick={() => setPath(p)} data-testid={`path-${p}`}>
           <span className="path-icon"><Icon size={20} /></span><strong>{p}</strong><span>{pathNotes[p]}</span>{path === p && <Check size={16} className="path-check" />}
         </button>;
       })}</div>
@@ -178,6 +185,8 @@ export function GameUI(props: GameUIProps) {
   const combatStyle = state.path === "劍修" ? "sword" : state.path === "法修" ? "spell" : "body";
   // P1: all battle animation phases derive from real engine events/state.
   const battleFx = deriveBattlePresentation(state, Date.now());
+  const advFx = deriveAdventurePresentation(state, Date.now());
+  const foxFx = deriveCompanionPresentation(state, Date.now());
   const recentSkill = battleFx.phase === "skill";
 
   const renderCultivation = () => <div className="g-page">
@@ -265,12 +274,12 @@ export function GameUI(props: GameUIProps) {
     const consumables = state.inventory.filter(item => item.kind === "pill" || item.kind === "material");
     const ItemRow = ({ item }: { item: GameItem }) => <article className={`item-row rarity-${item.rarity}`} key={item.id}>
       <div className="item-glyph">{item.kind === "weapon" ? <Sword size={18} /> : item.kind === "armor" ? <Shield size={18} /> : item.kind === "pill" ? <Leaf size={18} /> : <Sparkles size={18} />}</div>
-      <div className="item-info"><div><b>{item.name}</b><span className="rarity-tag">{item.rarity}</span></div><p>{item.description}</p><div className="item-bonuses">{item.attack !== undefined && <span>攻擊 +{item.attack}</span>}{item.defense !== undefined && <span>防禦 +{item.defense}</span>}{item.maxHp !== undefined && <span>氣血 +{item.maxHp}</span>}<span>持有 {item.quantity}</span>{!item.equipped && (item.kind === "weapon" || item.kind === "armor" || item.kind === "accessory") && (() => { const cur = state.inventory.find(i => i.equipped && i.kind === item.kind); const d = compareEquipment(item, cur); return d.total !== 0 ? <span className={d.total > 0 ? "compare-up" : "compare-down"}>較目前 {d.total > 0 ? "+" : ""}{d.total}</span> : null; })()}</div></div>
+      <div className="item-info"><div><b>{item.name}</b><span className="rarity-tag">{item.rarity}</span></div><p>{item.description}</p><div className="item-bonuses">{item.attack !== undefined && <span>攻擊 +{item.attack}</span>}{item.defense !== undefined && <span>防禦 +{item.defense}</span>}{item.maxHp !== undefined && <span>氣血 +{item.maxHp}</span>}<span>持有 {item.quantity}</span>{!item.equipped && (item.kind === "weapon" || item.kind === "armor" || item.kind === "accessory") && <DeltaChips comparison={compareEquipment(item, state.inventory.find(i => i.equipped && i.kind === item.kind))} />}</div></div>
       <div className="item-actions">{item.equipped ? <span className="equipped"><Check size={13} /> 已裝備</span> : item.kind === "weapon" || item.kind === "armor" || item.kind === "accessory" ? <ActionButton kind="quiet small" onClick={() => action({ type: "inventory.equip", itemId: item.id })} data-testid={`button-equip-${item.id}`}>裝備</ActionButton> : item.kind === "pill" ? <ActionButton kind="quiet small" onClick={() => action({ type: "inventory.use", itemId: item.id })} data-testid={`button-use-${item.id}`}>使用</ActionButton> : null}</div>
     </article>;
     return <div className="g-page"><SectionHeader index="參" title="乾坤行囊" sub="所得皆是機緣，善用方能化作修為。" />
       <div className="inventory-summary"><div><Backpack size={19} /><span>行囊所藏</span></div><b>{state.inventory.reduce((sum, item) => sum + item.quantity, 0)} <small>件物品</small></b><span className="inventory-wallet">靈石 <strong>{state.stones.toLocaleString()}</strong></span></div>
-      {lootFx.recentDrop && <div className={`drop-banner drop-tier-${lootFx.recentDrop.tier}`} role="status" data-testid="drop-banner"><Sparkles size={16} /> 新得{lootFx.recentDrop.rarity}法器「{lootFx.recentDrop.name}」{lootFx.recentDrop.comparison && lootFx.recentDrop.comparison.total !== 0 ? `（較目前裝備 ${lootFx.recentDrop.comparison.total > 0 ? "+" : ""}${lootFx.recentDrop.comparison.total}）` : ""}</div>}
+      {lootFx.recentDrop && <div className={`drop-banner drop-tier-${lootFx.recentDrop.tier}`} role="status" data-testid="drop-banner"><Sparkles size={16} /> 新得{lootFx.recentDrop.rarity}法器「{lootFx.recentDrop.name}」{lootFx.recentDrop.comparison && <span className="drop-compare">較目前裝備 <DeltaChips comparison={lootFx.recentDrop.comparison} /></span>}</div>}
       {lootFx.recentlyEquipped && <div className="equip-banner" role="status" data-testid="equip-banner"><Check size={15} /> 已裝備「{lootFx.recentlyEquipped}」，道體氣息一新。</div>}
       <Panel title={`法器與衣裝（${equipment.length}）`} eyebrow="裝備"><div className="item-list">{equipment.length ? equipment.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">尚未收納法器衣裝。妖物或許藏有機緣。</div>}</div></Panel>
       <Panel title={`丹藥與材料（${consumables.length}）`} eyebrow="珍藏"><div className="item-list">{consumables.length ? consumables.map(item => <ItemRow item={item} key={item.id} />) : <div className="g-inline-empty">此處尚空，遊歷山野或可有所斬獲。</div>}</div></Panel>
@@ -280,31 +289,60 @@ export function GameUI(props: GameUIProps) {
 
   const renderAdventure = () => <div className="g-page">
     <SectionHeader index="肆" title="雲遊四方" sub="離開洞府，山川湖海自有奇遇。" />
-    <div className="adventure-scene"><div className="adventure-ink"><span className="ink-moon" /><div className="ink-ridge ridge-one" /><div className="ink-ridge ridge-two" /><div className="ink-ridge ridge-three" /><div className="ink-pine">松</div><span className="vertical-script">青岫入雲</span></div>
-      <div className="adventure-caption"><span className="g-kicker">今日行腳 · 山野一隅</span><h2>青岫山脈</h2><p>雲霧繞峰，古木含靈。每次探訪，皆可能遇見不同的人事與機緣。</p><div className="cooldown-note"><Clock3 size={15} />{cooldown > 0 ? `再候 ${formatDuration(cooldown)} 方可再次探索` : "山風正好，可以動身了"}</div><ActionButton onClick={() => action({ type: "adventure.explore" })} disabled={cooldown > 0} data-testid="button-explore"><Compass size={16} />{cooldown > 0 ? "稍候再探" : "踏入山野"}</ActionButton></div>
+    <div className={`adventure-scene adv-cat-${advFx.category} ${advFx.justHappened ? "adv-just-happened" : ""}`} data-testid="adventure-scene" data-category={advFx.category} data-event={advFx.latest?.title ?? ""}>
+      <div className="adventure-ink"><span className="ink-moon" /><div className="ink-ridge ridge-one" /><div className="ink-ridge ridge-two" /><div className="ink-ridge ridge-three" /><div className="ink-pine">松</div><span className="vertical-script">青岫入雲</span>
+        {advFx.latest && <span key={advFx.eventId ?? advFx.latest.title} className="adv-event-motif" aria-hidden="true">{advFx.latest.seal}</span>}
+      </div>
+      <div className="adventure-caption"><span className="g-kicker">今日行腳 · 山野一隅</span><h2>青岫山脈</h2><p>雲霧繞峰，古木含靈。每次探訪，皆可能遇見不同的人事與機緣。</p>
+        <div className="cooldown-note"><Clock3 size={15} />{advFx.blockedByBattle ? "先完成眼前的戰鬥，再踏上新的旅程" : cooldown > 0 ? `再候 ${formatDuration(cooldown)} 方可再次探索` : "山風正好，可以動身了"}</div>
+        {cooldown > 0 && <div className="adv-cooldown-track" role="progressbar" aria-label="探索冷卻進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(advFx.cooldownElapsedPct)}><span style={{ width: `${advFx.cooldownElapsedPct}%` }} /></div>}
+        <ActionButton onClick={() => action({ type: "adventure.explore" })} disabled={!advFx.canExplore} data-testid="button-explore"><Compass size={16} />{advFx.blockedByBattle ? "戰鬥中" : cooldown > 0 ? "稍候再探" : "踏入山野"}</ActionButton>
+        {advFx.category === "enemy" && state.battle && <button className="text-link" onClick={() => onNavigate("battle")}>前往迎戰 <ChevronRight size={15} /></button>}
+      </div>
     </div>
-    <Panel title="最近奇遇" eyebrow="山海見聞">{state.adventure.lastEvent ? <div className="adventure-result"><div className="event-seal"><Sparkles size={18} /></div><div><h3>{state.adventure.lastEvent}</h3><p>{state.adventure.lastResult || "風過林梢，天地無言。"}</p></div></div> : <div className="g-empty compact-empty"><div className="empty-mark"><CloudMoon /></div><h3>尚無山海見聞</h3><p>你的第一段旅途，正待啟程。</p></div>}</Panel>
+    <Panel title="最近奇遇" eyebrow="山海見聞">{advFx.latest ? <div key={advFx.eventId ?? "latest"} className={`adventure-result adv-result-${advFx.latest.category} ${advFx.justHappened ? "adv-result-fresh" : ""}`} role="status" data-testid="adventure-result"><div className="event-seal">{advFx.latest.seal}</div><div><span className="adv-category-tag">{advFx.latest.categoryLabel}</span><h3>{advFx.latest.title}</h3><p>{advFx.latest.result || "風過林梢，天地無言。"}</p>{advFx.latest.rewardLabel && <span className="adv-reward">{advFx.latest.rewardLabel}</span>}</div></div> : <div className="g-empty compact-empty"><div className="empty-mark"><CloudMoon /></div><h3>尚無山海見聞</h3><p>你的第一段旅途，正待啟程。</p></div>}</Panel>
+    <Panel title="奇遇回顧" eyebrow="旅途足跡">{advFx.history.length ? <div className="adv-history">{advFx.history.map(entry => <div className={`adv-history-row adv-result-${entry.category}`} key={entry.id}><span className="event-seal small">{entry.seal}</span><div><b>{entry.title}</b><span className="adv-category-tag">{entry.categoryLabel}</span><p>{entry.result}</p></div><time>{new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(entry.time)}</time></div>)}</div> : <div className="g-inline-empty">尚無奇遇紀錄；踏入山野後，見聞會記在此處。</div>}</Panel>
     <LogPanel items={logItems.filter(entry => entry.kind === "adventure" || entry.kind === "loot")} />
   </div>;
 
   const renderCompanion = () => <div className="g-page">
     <SectionHeader index="伍" title="靈狐相伴" sub="山中有靈，與你同行的日子也有了回響。" />
-    <div className="fox-sanctuary"><div className="fox-art"><div className="fox-halo" /><div className="fox-tail tail-a" /><div className="fox-tail tail-b" /><div className="fox-body" /><div className="fox-ear ear-a" /><div className="fox-ear ear-b" /><div className="fox-face"><span className="fox-eye eye-a" /><span className="fox-eye eye-b" /><span className="fox-nose" /></div><Sparkles className="fox-sparkle sparkle-a" size={16} /><Sparkles className="fox-sparkle sparkle-b" size={12} /></div>
-      <div className="fox-details"><div className="g-kicker">同行靈獸 · 第 {state.companion.level} 階</div><h2>{state.companion.name}</h2><p>一尾靈狐在山間與你結緣。日久相伴，牠也漸漸將你視作歸處。</p><Meter label="親密情意" value={state.companion.affection} max={100} tone="red" /><div className="affection-caption"><Heart size={14} /> {state.companion.affection >= 70 ? "心意相通" : state.companion.affection >= 35 ? "已熟悉彼此" : "尚待培養情誼"}</div></div>
+    <div className={`fox-sanctuary fox-level-${foxFx.level} ${foxFx.reaction ? `fox-reacting fox-reaction-${foxFx.reaction}` : ""}`} data-testid="fox-sanctuary" data-level={foxFx.level} data-reaction={foxFx.reaction ?? "idle"}>
+      <div className="fox-art" aria-hidden="true">
+        <div className={`fox-halo ${foxFx.ornaments.halo ? "fox-halo-bright" : ""}`} />
+        {foxFx.ornaments.aura && <div className="fox-aura-ring" />}
+        {Array.from({ length: foxFx.tailCount }, (_, i) => <div key={i} className={`fox-tail fox-tail-${i + 1}`} />)}
+        <div className="fox-body" /><div className="fox-ear ear-a" /><div className="fox-ear ear-b" />
+        <div className="fox-face"><span className="fox-eye eye-a" /><span className="fox-eye eye-b" /><span className="fox-nose" />
+          {foxFx.ornaments.foreheadMark && <span className="fox-forehead-mark" />}
+        </div>
+        {foxFx.ornaments.bell && <div className="fox-bell" />}
+        <Sparkles className="fox-sparkle sparkle-a" size={16} /><Sparkles className="fox-sparkle sparkle-b" size={12} />
+        {foxFx.reaction && <div key={foxFx.eventId ?? foxFx.reaction} className="fox-hearts"><Heart size={15} /><Heart size={11} /><Heart size={13} /></div>}
+      </div>
+      <div className="fox-details"><div className="g-kicker">同行靈獸 · 第 {foxFx.level} 階</div><h2>{state.companion.name}</h2><p>一尾靈狐在山間與你結緣。日久相伴，牠也漸漸將你視作歸處。</p>
+        <Meter label="親密情意" value={state.companion.affection} max={100} tone="red" />
+        <div className="affection-caption"><Heart size={14} /> {foxFx.tierLabel}</div>
+        <div className="fox-growth" data-testid="fox-growth">
+          <div className="fox-level-pips" role="img" aria-label={`靈狐第 ${foxFx.level} 階，共 5 階`}>{[1, 2, 3, 4, 5].map(n => <span key={n} className={n <= foxFx.level ? "filled" : ""} />)}</div>
+          <span>{foxFx.nextLevelAt === null ? "已臻最高階，靈光環身。" : `距第 ${foxFx.level + 1} 階尚需親密 ${foxFx.affectionToNext}（${state.companion.affection} / ${foxFx.nextLevelAt}）`}</span>
+        </div>
+        {foxFx.reactionText && <div className="fox-reaction-note" role="status" data-testid="fox-reaction">{foxFx.reactionText}</div>}
+      </div>
     </div>
     <Panel title="以心相待" eyebrow="靈狐互動"><p className="g-prose">陪伴片刻、餵食靈果，或花費靈石送上小禮，牠都記在心裡。</p><div className="fox-actions">
-       <button onClick={() => action({ type: "fox.pet" })} disabled={interactionCooldown > 0} data-testid="button-pet-fox"><HeartHandshake size={18} /><b>輕撫</b><span>{interactionCooldown ? `稍候 ${interactionCooldown} 秒` : "陪伴片刻"}</span></button>
-       <button onClick={() => action({ type: "fox.feed" })} disabled={!fruitCount || interactionCooldown > 0} data-testid="button-feed-fox"><Leaf size={18} /><b>餵食</b><span>靈果 {fruitCount} 枚</span></button>
-       <button onClick={() => action({ type: "fox.gift" })} disabled={state.stones < 15 || interactionCooldown > 0} data-testid="button-gift-fox"><Plus size={18} /><b>贈禮</b><span>靈石 15 枚</span></button>
+       <button onClick={() => action({ type: "fox.pet" })} disabled={!foxFx.canInteract} data-testid="button-pet-fox" aria-label="輕撫靈狐"><HeartHandshake size={18} /><b>輕撫</b><span>{foxFx.interactionCooldownSec ? `稍候 ${foxFx.interactionCooldownSec} 秒` : "陪伴片刻 · 親密 +3"}</span></button>
+       <button onClick={() => action({ type: "fox.feed" })} disabled={!fruitCount || !foxFx.canInteract} data-testid="button-feed-fox" aria-label="餵食靈果"><Leaf size={18} /><b>餵食</b><span>{fruitCount ? `靈果 ${fruitCount} 枚 · 親密 +10` : "沒有靈果，去遊歷尋找"}</span></button>
+       <button onClick={() => action({ type: "fox.gift" })} disabled={state.stones < 15 || !foxFx.canInteract} data-testid="button-gift-fox" aria-label="贈送小禮"><Plus size={18} /><b>贈禮</b><span>{state.stones >= 15 ? "靈石 15 枚 · 親密 +12" : `靈石不足（${state.stones} / 15）`}</span></button>
     </div></Panel>
-    <div className="g-note"><PawPrint size={15} /> 靈狐情意會隨每次互動累積，請以道友的心意相待。</div>
+    <div className="g-note"><PawPrint size={15} /> 靈狐情意會隨每次互動累積，階級提升時尾巴與靈飾也會隨之變化。</div>
     <LogPanel items={logItems} />
   </div>;
 
   const renderSettings = () => <div className="g-page">
     <SectionHeader index="陸" title="典藏與留存" sub="一段修行，一冊山河。妥善珍藏你的道途。" />
     <Panel title="保存修行記錄" eyebrow="行囊之外">
-      <p className="g-prose">進度會自動儲存在此瀏覽器，不需登入。你也可以匯出備份檔或從備份還原；備份檔請妥善保管。</p>
+      <p className="g-prose">進度會自動儲存在此瀏覽器，不需登入。你也可以匯出備份檔或從備份還原；備份檔請妥善保管。</p><div className="save-status" role="status" data-testid="save-status"><Check size={14} /> 本機自動儲存已啟用 · 最近記錄 {new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(state.lastSeenAt)}</div>
       <div className="backup-actions"><div className="backup-symbol"><Download size={19} /></div><div className="backup-copy"><b>匯出修行備份</b><span>下載目前的角色與修行記錄</span></div><ActionButton kind="quiet" onClick={onExport} data-testid="button-export"><Download size={15} /> 匯出</ActionButton></div>
       <div className="backup-actions"><div className="backup-symbol"><Upload size={19} /></div><div className="backup-copy"><b>匯入備份檔</b><span>從既有備份還原修行記錄</span></div><ActionButton kind="quiet" onClick={() => fileRef.current?.click()} data-testid="button-import"><Upload size={15} /> 選擇檔案</ActionButton><input ref={fileRef} type="file" accept=".json,application/json" className="g-hidden-file" onChange={handleImport} data-testid="input-import-file" /></div>
       <div className="caution-note"><LockKeyhole size={15} /><p><b>關於清除記錄</b><br />此版本不提供遊戲內清除按鈕。若需重新開始，請先匯出備份，再依瀏覽器儲存空間設定管理本機記錄；清除後可能無法復原。</p></div>
@@ -326,13 +364,13 @@ export function GameUI(props: GameUIProps) {
     <div className="g-shell-body">
       <aside className="g-sidebar"><div className="sidebar-cultivator"><div className="avatar-seal">{state.name.slice(0, 1) || "道"}</div><div><b>{state.name}</b><span>{realmName(state.realmIndex)}境 · {state.path}</span></div></div>
         <div className="sidebar-divider"><span>山中行止</span></div>
-        <nav className="g-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }, i) => <button className={`g-nav-item ${view === id ? "current" : ""}`} key={id} onClick={() => onNavigate(id)} data-testid={`nav-${id}`}><span className="nav-index">{String(i + 1).padStart(2, "0")}</span><Icon size={17} /><span>{label}</span>{view === id && <ChevronRight size={14} className="nav-chevron" />}</button>)}</nav>
+        <nav className="g-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }, i) => <button type="button" aria-current={view === id ? "page" : undefined} className={`g-nav-item ${view === id ? "current" : ""}`} key={id} onClick={() => onNavigate(id)} data-testid={`nav-${id}`}><span className="nav-index">{String(i + 1).padStart(2, "0")}</span><Icon size={17} /><span>{label}</span>{view === id && <ChevronRight size={14} className="nav-chevron" />}</button>)}</nav>
         <div className="sidebar-footer"><div className="footer-cloud">雲深處</div><span>心有所向，長生可期</span></div>
       </aside>
       <div className="g-content">{breakthroughSuccess && <div className="breakthrough-success" role="status" data-testid="status-breakthrough"><Sparkles size={16} />{cultFx.phase === "breakthrough-major" ? `大境界突破！已臻 ${realmName(state.realmIndex)}，天地異象！` : `突破成功，已臻 ${realmName(state.realmIndex)}！`}</div>}<div className="g-mobile-heading"><span className="g-kicker">{currentView.label} · 山河修行錄</span><div className="g-mobile-actions"><button onClick={() => setShowPaste(true)} data-testid="button-mobile-restore"><Upload size={14} />還原</button><button onClick={onExport} data-testid="button-mobile-save"><Download size={14} />備份</button></div></div>{content[view] ? content[view]() : renderCultivation()}</div>{backupDialog}
     </div>
     {restoreDialog}
-    <nav className="g-mobile-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={view === id ? "current" : ""} data-testid={`mobile-nav-${id}`}><Icon size={18} /><span>{label}</span></button>)}</nav>
+    <nav className="g-mobile-nav" aria-label="遊戲頁面">{views.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={view === id ? "page" : undefined} onClick={() => onNavigate(id)} className={view === id ? "current" : ""} data-testid={`mobile-nav-${id}`}><Icon size={18} /><span>{label}</span></button>)}</nav>
      {offlineSummary && <div className="offline-overlay" role="presentation"><section className="offline-dialog" role="dialog" aria-modal="true" aria-labelledby="offline-title"><button className="offline-close" onClick={onDismissOffline} aria-label="關閉離線摘要" data-testid="button-dismiss-offline"><X size={18} /></button><div className="offline-icon"><CloudMoon size={23} /></div><span className="g-kicker">山中歲月 · 離線所得</span><h2 id="offline-title">你歸來了</h2><p>離開期間，修行仍在靜靜流轉。</p><div className="offline-time"><Clock3 size={15} />離開了 {formatDuration(offlineSummary.seconds)}</div><div className="offline-rewards"><div><span>修為增長</span><b>+{offlineSummary.cultivation.toLocaleString()}</b></div><div><span>靈石所得</span><b>+{offlineSummary.stones.toLocaleString()}</b></div></div><small className="offline-cap-note">離線修行最多計算 8 小時，只累積吐納修為，不含戰鬥與靈石。</small><ActionButton onClick={onDismissOffline} data-testid="button-claim-offline">收下機緣 <ChevronRight size={16} /></ActionButton></section></div>}
   </main>;
 }
@@ -340,7 +378,7 @@ export function GameUI(props: GameUIProps) {
 function LogPanel({ items }: { items: GameState["log"] }) {
   const rows = items;
   const labels: Record<string, string> = { system: "記事", battle: "戰鬥", loot: "所得", adventure: "奇遇", cultivation: "修行" };
-  return <Panel title="山河手記" eyebrow="近來記事" className="log-panel"><div className="log-list">{rows.length ? rows.map(entry => <div className={`log-row log-${entry.kind}`} key={entry.id}><span className="log-type">{labels[entry.kind] ?? "記事"}</span><span>{entry.text}</span><time>{new Intl.DateTimeFormat("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }).format(entry.time)}</time></div>) : <div className="g-inline-empty">尚無記事，修行與旅途都將留下痕跡。</div>}</div></Panel>;
+  return <Panel title="山河手記" eyebrow="近來記事" className="log-panel"><div className="log-list">{rows.length ? rows.map(entry => <div className={`log-row log-${entry.kind}`} key={entry.id}><span className="log-type">{labels[entry.kind] ?? "記事"}</span><span>{entry.text}</span><time>{new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(entry.time)}</time></div>) : <div className="g-inline-empty">尚無記事，修行與旅途都將留下痕跡。</div>}</div></Panel>;
 }
 
 export default GameUI;
