@@ -1,3 +1,4 @@
+import { courses, credit, validBook } from "./starChart";
 import type {
   CultivationPath,
   EnemyState,
@@ -286,9 +287,16 @@ function spawnEnemy(state: GameState, adventure = false, now = Date.now()): void
   );
 }
 
+/** Use the same ceilings for earning and reloading. A full purse must never
+ * turn a legitimate win or an offline session into an unreadable save. */
+function roomFor(state: GameState, key: "stones" | "cultivation", wanted: number) {
+  const cap = key === "stones" ? SAVE_LIMITS.maxStones : SAVE_LIMITS.maxCultivation;
+  return Math.max(0, Math.min(wanted, Math.floor(cap - state[key])));
+}
+
 function lootForVictory(state: GameState, now: number): void {
-  const stones = 6 + Math.floor(Math.random() * 6) + Math.floor(state.stage / 4);
-  const cultivation = 12 + state.stage * 3;
+  const stones = roomFor(state, "stones", 6 + Math.floor(Math.random() * 6) + Math.floor(state.stage / 4));
+  const cultivation = roomFor(state, "cultivation", 12 + state.stage * 3);
   state.stones += stones;
   state.cultivation += cultivation;
   addLog(state, `獲得 ${cultivation} 點修為與 ${stones} 枚靈石。`, "loot", now);
@@ -343,7 +351,7 @@ function strike(state: GameState, multiplier: number, label: string, now: number
 }
 
 function tickSecond(state: GameState, now: number): void {
-  if (state.training) state.cultivation += getTrainingRate(state);
+  if (state.training) state.cultivation = Math.min(SAVE_LIMITS.maxCultivation, state.cultivation + getTrainingRate(state));
   else state.hp = Math.min(state.maxHp, state.hp + 1.2);
 
   state.skills = state.skills.map((skill) => ({
@@ -493,6 +501,10 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
       const item = next.inventory.find((candidate) => candidate.id === action.itemId);
       if (!item || item.quantity <= 0 || item.kind !== "pill") break;
       if (item.name === "凝氣丹") {
+        if (roomFor(next, "cultivation", 45) < 45) {
+          addLog(next, "修為將達上限，凝氣丹仍保留在行囊。", "cultivation", now);
+          break;
+        }
         next.cultivation += 45;
         addLog(next, "服下凝氣丹，獲得 45 點修為。", "cultivation", now);
       } else if (item.name === "回春丹") {
@@ -503,6 +515,19 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
       }
       item.quantity -= 1;
       next.inventory = next.inventory.filter((candidate) => candidate.quantity > 0);
+      break;
+    }
+    case "star.finish": {
+      const award = credit(next.starBook,action.course,action.path);
+      if (!award?.best) break;
+      const crossing = courses[action.course];
+      const coins = roomFor(next, "stones", award.stones);
+      const qi = roomFor(next, "cultivation", award.cultivation);
+      next.starBook = award.book;
+      next.stones += coins;
+      next.cultivation += qi;
+      const gains = award.stones ? `，獲得 ${qi} 修為、${coins} 靈石` : "";
+      addLog(next, `御劍星渡 · ${crossing.name}達成 ${award.run.medals} 星，${award.run.points} 分${gains}。`, "system", now);
       break;
     }
     case "adventure.explore": {
@@ -517,12 +542,12 @@ export function applyAction(state: GameState, action: GameAction, now = Date.now
       next.adventure.cooldownUntil = now + 30_000;
       const event = Math.floor(Math.random() * 4);
       if (event === 0) {
-        const amount = 35 + Math.floor(Math.random() * 26);
+        const amount = roomFor(next, "cultivation", 35 + Math.floor(Math.random() * 26));
         next.cultivation += amount;
         next.adventure.lastEvent = "靈泉悟道";
         next.adventure.lastResult = `你在山澗尋得一汪靈泉，靜坐片刻，修為增加 ${amount} 點。`;
       } else if (event === 1) {
-        const amount = 12 + Math.floor(Math.random() * 13);
+        const amount = roomFor(next, "stones", 12 + Math.floor(Math.random() * 13));
         next.stones += amount;
         next.adventure.lastEvent = "石壁遺藏";
         next.adventure.lastResult = `石壁後藏著 ${amount} 枚靈石，已收入囊中。`;
@@ -635,7 +660,7 @@ export function grantOfflineRewards(state: GameState, now = Date.now()): {
   if (seconds < 1 || !state.training) {
     return { state: next, summary: null };
   }
-  const cultivation = getTrainingRate(state) * seconds;
+  const cultivation = Math.min(getTrainingRate(state) * seconds, Math.max(0, SAVE_LIMITS.maxCultivation-state.cultivation));
   next.cultivation += cultivation;
   if (seconds < 60) {
     return { state: next, summary: null };
@@ -849,6 +874,7 @@ export function validateSave(value: unknown, now = Date.now()): SaveValidation {
       fail("靈狐互動時間不合法");
   }
 
+  if (d.starBook !== undefined && !validBook(d.starBook)) fail("星渡紀錄不合法");
   if (!isRecord(d.adventure)) fail("奇遇狀態不合法");
   else {
     if (!isStringIn(d.adventure.lastEvent, 200) || !isStringIn(d.adventure.lastResult, L.maxTextLength))

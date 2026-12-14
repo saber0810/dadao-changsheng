@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
+import { Graphics, runFrames } from "./Graphics";
 import type { Clip, combatStyles } from "./motion";
 
 type Context = CanvasRenderingContext2D;
 type Style = typeof combatStyles[keyof typeof combatStyles];
-type Weather = "maples" | "mist" | "gather" | "ascend" | "pet" | "treasure";
+type Weather = "maples" | "mist" | "gather" | "ascend" | "pet" | "treasure" | "arena";
 const tau = 2 * Math.PI;
 const cap = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => 1 - (1 - cap(v)) ** 3;
@@ -11,32 +12,53 @@ const seed = (n: number) => ((n * 71.3741) % 1 + 1) % 1;
 const gold = "#f9cb67";
 const jade = "#49ffea";
 
+// Gradients are rasterized once per colour. Painting the same glowing grains
+// on every frame used to allocate dozens of radial gradients per repaint.
+const halos = new Map<string, HTMLCanvasElement>();
 function light(c: Context, x: number, y: number, r: number, color: string) {
   if (r < .4) return;
-  const gradient = c.createRadialGradient(x, y, 0, x, y, r);
-  gradient.addColorStop(0, "#fffce4");
-  gradient.addColorStop(.14, color + "df");
-  gradient.addColorStop(.44, color + "5a");
-  gradient.addColorStop(1, color + "00");
-  c.fillStyle = gradient;
-  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  let sprite = halos.get(color);
+  if (!sprite) {
+    sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 128;
+    const ink = sprite.getContext("2d");
+    if (!ink) return;
+    const gradient = ink.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "#fffce4");
+    gradient.addColorStop(.14, color + "df");
+    gradient.addColorStop(.44, color + "5a");
+    gradient.addColorStop(1, color + "00");
+    ink.fillStyle = gradient;
+    ink.fillRect(0, 0, 128, 128);
+    halos.set(color, sprite);
+  }
+  c.drawImage(sprite, x - r, y - r, 2 * r, 2 * r);
 }
+
+const spine = new Float32Array(2 * 33);
+const edge = new Float32Array(2 * 33);
+const profile = Array.from({length:33}, (_, i) => Math.sin(Math.PI*i/32) ** .7 * (.3 + .7*i/32));
 
 /** Tapered, articulated trails. The tip leads the body instead of scaling a flat graphic. */
 function trail(c: Context, point: (t: number) => [number, number], width: number, color: string, start = 0, end = 1) {
   if (start >= end) return;
   c.beginPath();
-  for (const direction of [1, -1]) {
-    for (let i = 0; i <= 32; i++) {
-      const u = direction === 1 ? i / 32 : 1 - i / 32;
-      const t = start + u * (end - start);
-      const [x, y] = point(t);
-      const [nx, ny] = point(t + .001);
-      const blade = width * Math.sin(Math.PI * u) ** .7 * (.3 + .7 * u) * direction;
-      const distance = Math.hypot(nx - x, ny - y) || 1;
-      c.lineTo(x - (ny - y) * blade / distance, y + (nx - x) * blade / distance);
-    }
+  for (let i = 0; i <= 32; i++) {
+    const [x,y] = point(start + i / 32 * (end - start));
+    spine[i*2] = x;
+    spine[i*2+1] = y;
   }
+  for (let i = 0; i <= 32; i++) {
+    const j = i*2;
+    const a = Math.max(0,j-2), b = Math.min(64,j+2);
+    const dx = spine[b] - spine[a];
+    const dy = spine[b+1] - spine[a+1];
+    const d = width * profile[i] / (Math.sqrt(dx*dx + dy*dy) || 1);
+    c.lineTo(spine[j] - dy*d, spine[j+1] + dx*d);
+    edge[j] = spine[j] + dy*d;
+    edge[j+1] = spine[j+1] - dx*d;
+  }
+  for (let j = 64; j >= 0; j-=2) c.lineTo(edge[j],edge[j+1]);
   c.closePath();
   c.fillStyle = color;
   c.fill();
@@ -75,6 +97,23 @@ function blow(c: Context, w: number, h: number, elapsed: number, clip: Clip, sty
   const y = h * .626;
   const hit = (elapsed - clip.contact) / (clip.duration - clip.contact);
   const t = cap(elapsed / Math.max(1, clip.contact));
+  // A brief ring and brush flecks frame contact. They fade before recovery.
+  if (hit >= 0 && hit < .63) {
+    const k = ease(hit / .63);
+    c.save();
+    c.translate(x,y);
+    c.rotate(incoming ? .4 : -.42);
+    c.globalAlpha = (1-k)*.83;
+    for (let j=0; j<2; j++) {
+      c.lineWidth = Math.max(1,(1-k) * (j ? 3 : 7));
+      c.strokeStyle = j ? "#ffe7a6" : incoming ? "#832f26" : "#183d42";
+      const r = (.068 + k * (heavy ? .24 : .14)) * scale;
+      c.beginPath();
+      c.ellipse(0,0,r*(.55+j*.12),r,0,.11+j,5.87+j);
+      c.stroke();
+    }
+    c.restore();
+  }
   const color = incoming ? "#ff8764" : style === "body" ? "#ffab47" : style === "spell" ? jade : gold;
   if (finish) {
     burst(c, x, y, scale * .48, hit, gold, 42);
@@ -187,45 +226,54 @@ function landscape(c: Context, w: number, h: number, seconds: number, weather: W
   }
 }
 
-/** Clamp backing pixels on phones. Only a live impact uses display rate;
- * quiet backgrounds use 20 Hz, with no React updates on the draw path. */
-export function InkEffects({weather, clip, style = "sword"}: {weather?: Weather; clip?: Clip; style?: Style}) {
+function arena(c:Context, w:number, h:number, t:number, charge:boolean) {
+  const size = Math.min(w,h);
+  c.save();
+  for (let i=1; i<=18; i++) {
+    const s = (t * (.07 + .08*seed(i*2.4)) + seed(i*.76))%1;
+    const x = w*((seed(i*1.71) + s*.18 + Math.sin(i+t*.45)*.034)%1);
+    const y = h*(.93-s*.51);
+    c.globalAlpha = Math.sin(s*Math.PI)*.85;
+    light(c,x,y,1.3+seed(i*7)*4.7,i%4===0?jade:gold);
+  }
+  if (charge) {
+    const x = w*.74, y = h*.67;
+    c.globalCompositeOperation = "lighter";
+    for (let i=0;i<12;i++) {
+      const u = (seed(i)+t*1.48)%1;
+      const a = i*2.4 + u*.72;
+      const d = (.045 + (1-u)*.22)*size;
+      c.globalAlpha = Math.sin(Math.PI*u);
+      light(c,x+Math.cos(a)*d,y+Math.sin(a)*d*.82,3+u*8,"#ff7339");
+    }
+  }
+  c.restore();
+}
+
+export function InkEffects({weather, clip, charge=false, style = "sword"}: {
+  weather?: Weather; clip?: Clip | null; charge?: boolean; style?: Style;
+}) {
   const element = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  const graphics = useContext(Graphics)!;
+  const impact = useRef({clip,start:0});
+  const charging = useRef(charge);
+  useLayoutEffect(() => { impact.current = {clip, start:performance.now()}; }, [clip]);
+  useLayoutEffect(() => { charging.current = charge; }, [charge]);
+  useLayoutEffect(() => {
     const canvas = element.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
-    let animation = 0;
-    let width = 0, height = 0;
-    const resize = () => {
-      width = Math.max(1, canvas.clientWidth);
-      height = Math.max(1, canvas.clientHeight);
-      const dpi = Math.min(1.8, window.devicePixelRatio || 1, Math.sqrt(1_350_000 / (width * height)));
-      canvas.width = Math.round(width * dpi);
-      canvas.height = Math.round(height * dpi);
-      context.setTransform(dpi, 0, 0, dpi, 0, 0);
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
+    const c = canvas?.getContext("2d");
+    if (!canvas || !c) return;
     const start = performance.now();
-    let last = -Infinity;
-    const tick = (now: number) => {
-      if (document.hidden) return;
+    return runFrames(canvas, graphics, (now,w,h) => {
+      c.clearRect(0,0,w,h);
+      c.save();
       const elapsed = Math.max(0, now - start);
-      if (now - last >= (clip ? 15 : 49)) {
-        context.clearRect(0, 0, width, height);
-        context.save();
-        if (clip) blow(context, width, height, elapsed, clip, style);
-        else if (weather) landscape(context, width, height, elapsed / 1000, weather);
-        context.restore();
-        last = now;
-      }
-      if (!clip || elapsed < clip.duration) animation = requestAnimationFrame(tick);
-      else context.clearRect(0, 0, width, height);
-    };
-    animation = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(animation); observer.disconnect(); };
-  }, [weather, clip, style]);
-  return <canvas className="ink-effects" aria-hidden="true" ref={element} />;
+      if (weather === "arena") arena(c,w,h,elapsed/1000,charging.current);
+      else if (weather) landscape(c,w,h,elapsed/1000,weather);
+      const {clip: hit, start: trigger} = impact.current;
+      if (hit && now - trigger < hit.duration) blow(c,w,h,Math.max(0,now-trigger),hit,style);
+      c.restore();
+    }, (w,h) => c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0));
+  }, [weather, style, graphics]);
+  return <canvas className="ink-effects" aria-hidden="true" ref={element}/>;
 }

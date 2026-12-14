@@ -76,6 +76,8 @@ export interface GameState {
     level: number;
     lastInteractionAt: number;
   };
+  /** Route ids map to the best completed lane sequence. Absent in pre-0.3 saves. */
+  starBook?: import("./starChart").StarBook;
   adventure: {
     lastEvent: string;
     lastResult: string;
@@ -98,6 +100,7 @@ export type GameAction =
   | { type: "inventory.equip"; itemId: string }
   | { type: "inventory.use"; itemId: string }
   | { type: "adventure.explore" }
+  | { type: "star.finish"; course: number; path: string }
   | { type: "fox.pet" }
   | { type: "fox.feed" }
   | { type: "fox.gift" };
@@ -108,7 +111,7 @@ export interface GameUIProps {
   offlineSummary: { seconds: number; cultivation: number; stones: number } | null;
   onCreate: (name: string, path: CultivationPath) => void;
   onNavigate: (view: GameView) => void;
-  onAction: (action: GameAction) => void;
+  onAction: (action: GameAction) => {cultivation: number; stones: number} | void;
   onExport: (asText?: boolean) => void;
   onImportFile: (contents: string) => boolean;
   backupText: string | null;

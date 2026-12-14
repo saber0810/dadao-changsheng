@@ -44,7 +44,7 @@ export function Entrance({sound, still, restore, onCreate, resume}: EntranceProp
       <div className="gate-brand">
         <h1><img alt="大道長生" src={ink("ink-title")} draggable={false}/>
           <span aria-hidden="true" className="red-seal">長<br/>生</span></h1>
-        <p className="chapter"><i/>雲岫初行<i/></p>
+        <p className="chapter"><i/>星渡雲海<i/></p>
       </div>
       <div className="gate-actions">
         <button className="jade-plaque" data-testid="button-enter" type="button"
@@ -86,7 +86,7 @@ export function Entrance({sound, still, restore, onCreate, resume}: EntranceProp
       </div>
       <button type="submit" className="primary" disabled={!name.trim()} data-testid="button-begin-cultivation">開始修行</button>
     </form>}
-    {!creating && <small className="gate-version">版本 0.2.0</small>}
+    {!creating && <small className="gate-version">版本 0.3.0</small>}
   </div>;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { ChevronRight, CloudMoon, X } from "lucide-react";
 import { Archive, Inventory } from "./Archive";
 import { ItemIcon, Mark, ink } from "./ArtAssets";
@@ -11,7 +11,10 @@ import { BackupText, duration, JournalButton, Journey, Logbook, Modal, number, S
 import { useMotion, useSound } from "./feedback";
 import type { GameAction, GameState, GameUIProps, GameView } from "./types";
 import { Adventure, Companion, Cultivation, type Sheet, type WorldProps } from "./World";
+import { FrameGauge, Graphics, useGraphics } from "./Graphics";
 import "./GameUI.css";
+
+const StarFlight = lazy(() => import("./StarFlight"));
 
 const pages: [GameView, string][] = [
   ["cultivation", "修行"], ["battle", "歷練"], ["inventory", "行囊"],
@@ -46,8 +49,10 @@ export function GameUI(props: GameUIProps) {
   const {state, view, onNavigate, onCreate, onAction, onExport, onImportFile, offlineSummary,
     onDismissOffline, backupText, onCloseBackup, notice, onDismissNotice, localSaveFailed} = props;
   const [sheet, open] = useState<Sheet>(null);
+  const crossing = sheet === "crossing" && !!state;
   const [selectedItem, setSelectedItem] = useState("");
   const [review, setReview] = useState(false);
+  const graphics = useGraphics();
   const motion = useMotion();
   const sound = useSound();
   const {play} = sound;
@@ -65,10 +70,10 @@ export function GameUI(props: GameUIProps) {
     if (action.type.startsWith("fox.")) play("pet");
     else if (action.type.startsWith("inventory.")) play("equip");
     else if (action.type === "adventure.explore") play("explore");
-    else if (action.type !== "breakthrough" && action.type !== "battle.skill") play("tap");
-    onAction(action);
+    else if (action.type !== "breakthrough" && action.type !== "battle.skill" && action.type !== "star.finish") play("tap");
+    return onAction(action);
   };
-  useLayoutEffect(() => { window.scrollTo({top:0, behavior:"instant"}); }, [view, state?.createdAt, review]);
+  useLayoutEffect(() => { window.scrollTo({top:0, behavior:"instant"}); }, [view, state?.createdAt, review, crossing]);
   useEffect(() => {
     if (!notice || localSaveFailed || sheet === "restore") return;
     const id = window.setTimeout(onDismissNotice, 5200);
@@ -87,9 +92,13 @@ export function GameUI(props: GameUIProps) {
     settings: <Archive ctx={ctx} motion={motion} sound={sound} localSaveFailed={localSaveFailed}
       onExport={onExport} review={() => setReview(true)}/>,
   };
-  return <main className={`game-ui ${motion.still ? "is-still" : ""} ${entry ? "creation-screen" : "game-shell"}`}
-    data-view={view}>
-    {entry ? <Entrance sound={sound} still={motion.still} onCreate={onCreate} restore={restore}
+  return <Graphics.Provider value={graphics}><main className={`game-ui ${motion.still ? "is-still" : ""} ${entry ? "creation-screen" : "game-shell"}`}
+    data-view={crossing ? "crossing" : view} data-render={graphics.mode}>
+    <FrameGauge/>
+    {crossing && state ? <Suspense fallback={<div className="game-loading">阿璃正在引路……</div>}>
+      <StarFlight key={state.createdAt} state={state} act={act} close={close} sound={sound}
+        quiet={motion.quiet || motion.system} blocked={!!offlineSummary}/>
+    </Suspense> : entry ? <Entrance sound={sound} still={motion.still} onCreate={onCreate} restore={restore}
       resume={state ? () => { setReview(false); onNavigate("cultivation"); } : undefined}/> :
       <>
         <header className="gamebar">
@@ -133,7 +142,7 @@ export function GameUI(props: GameUIProps) {
          <li key={e.id}><b>{e.seal}</b><span>{e.title} · {e.result}</span></li>)}</ol>
          : <p>手札裡還沒有奇遇。走入山間，看看今天的機緣。</p>}
      </Modal> : null}
-  </main>;
+  </main></Graphics.Provider>;
 }
 
 export default GameUI;

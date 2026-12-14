@@ -1,3 +1,4 @@
+import { RenderControls } from "./Graphics";
 import { useState } from "react";
 import { Check, ChevronRight, Download, History, ScrollText, Upload } from "lucide-react";
 import { HeroSprite, ItemIcon, ink } from "./ArtAssets";
@@ -139,9 +140,10 @@ export function Archive({ctx, motion, sound, onExport, localSaveFailed, review}:
       <button className="switch" type="button" role="switch" data-testid="toggle-still" disabled={motion.system}
         aria-checked={motion.system || motion.quiet} onClick={motion.toggle}>
         <span>減少動態效果</span><em>{motion.system ? "依系統設定" : motion.quiet ? "開啟" : "關閉"}</em><i/></button>
+      <RenderControls still={motion.system || motion.quiet}/>
       <button type="button" className="row-link" onClick={review} data-testid="button-review-title">
         <span><History size={16}/>回看開場</span><ChevronRight size={17}/></button>
-      <div className="credit">大道長生 · 雲岫初行 · 0.2.0</div>
+      <div className="credit">大道長生 · 星渡雲海 · 0.3.0</div>
     </div></section>
   </>;
 }

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { BookOpen, ChevronRight, Shield, Sword } from "lucide-react";
-import { HeroSprite, ItemIcon, ink, monsterUrl, preloadPoses } from "./ArtAssets";
+import { HeroSprite, ItemIcon, ink, monsterUrl, usePreparedPoses } from "./ArtAssets";
 import { deriveBattlePresentation } from "./battlePresentation";
 import { combatStyles, creatureFor, regionFor } from "./motion";
 import { enemyForStage } from "./engine";
@@ -35,13 +35,28 @@ export function Bestiary({state}: {state: GameState}) {
 export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void}) {
   const {state, now, still, act, play, go} = ctx;
   const fx = deriveBattlePresentation(state, now);
-  const clip = useBattleMotion(state, still);
   const style = combatStyles[state.path];
+  const techniqueReady = usePreparedPoses(style, still);
+  const {clip, meters} = useBattleMotion(state, still, techniqueReady, hit => {
+    play(hit.movement === "skill" ? (style === "spell" ? "spell" : "strike") : hit.movement);
+  });
   const won = !!fx.victoryEnemyName;
   const ending = won && (!clip || clip.movement === "finish");
   const region = regionFor(won ? Math.max(0, state.stage - 1) : state.stage);
   const preview = enemyForStage(state);
   const lastEnemy = useRef(state.battle);
+  const cast = useRef<HTMLDivElement>(null);
+  const previousMove = useRef(clip?.movement);
+  useLayoutEffect(() => {
+    // Different moves restart via CSS. Repeat hits can share a move name,
+    // so rewind the actor tracks without discarding textures or the canvas.
+    if (clip && previousMove.current === clip.movement) {
+      for (const node of cast.current?.querySelectorAll(".combatant, .beast-frame") ?? []) {
+        for (const animation of node.getAnimations()) animation.currentTime = 0;
+      }
+    }
+    previousMove.current = clip?.movement;
+  }, [clip]);
   useLayoutEffect(() => { if (state.battle) lastEnemy.current = state.battle; }, [state.battle]);
   const enemy = state.battle ?? preview;
   const name = fx.victoryEnemyName || enemy.name;
@@ -57,16 +72,7 @@ export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void})
   const reward = fx.reward;
   const retreat = fx.phase === "retreat";
   const isManual = state.battle && !state.autoBattle;
-  useEffect(() => {
-    if (still) return;
-    return preloadPoses(style);
-  }, [still, style]);
-  useEffect(() => {
-    if (!clip) return;
-    const timer = window.setTimeout(() => play(clip.movement === "skill" && style === "spell" ? "spell" :
-      clip.movement === "skill" ? "strike" : clip.movement), clip.contact);
-    return () => window.clearTimeout(timer);
-  }, [clip, play, style]);
+  const resolving = won && meters.enemy !== undefined;
 
   return <>
     <section className={`stage battle-arena ${boss ? "boss" : ""}`} data-testid={tag}
@@ -74,17 +80,17 @@ export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void})
       <Backdrop art={region.art}/>
       <div className="battle-location"><span>{region.name}</span><i/>第 {stage} 階{boss && <b>妖王</b>}</div>
       <div className="duel-meters">
-        <Meter label={state.name} value={Math.ceil(state.hp)} max={state.maxHp} tone="hero-life" compact/>
+        <Meter label={state.name} value={Math.ceil(meters.hero ?? state.hp)} max={state.maxHp} tone="hero-life" compact/>
         <span className="duel-seal">戰</span>
         {won && !lastEnemy.current ? <span className="defeated">{name} · 落敗</span> :
-          <Meter label={name} value={won ? 0 : enemy.hp} max={won ? lastEnemy.current!.maxHp : enemy.maxHp} tone="rose" compact/>}
+          <Meter label={name} value={meters.enemy ?? (won ? 0 : enemy.hp)} max={won ? lastEnemy.current!.maxHp : enemy.maxHp} tone="rose" compact/>}
       </div>
       <div className="combat-cast" data-move={clip?.movement ?? "ready"} data-charge={fx.chargeWarning || undefined}
-        data-spawn={fx.phase === "spawn" || undefined} data-won={ending || undefined} key={key}
+        data-spawn={fx.phase === "spawn" || undefined} data-won={ending || undefined} ref={cast}
         style={{"--length": duration + "ms", "--contact": contact + "ms"} as CSSProperties}>
         <div className="home-actor">
           <div className="combatant">
-            <HeroSprite school={style} pose={clip?.pose} still={still} duration={clip ? duration - (retaliating ? contact : 0) : undefined}
+            <HeroSprite eventId={clip?.event.id} school={style} pose={clip?.pose} still={still} duration={clip ? duration - (retaliating ? contact : 0) : undefined}
               delay={retaliating ? contact : 0}/>
           </div>
         </div>
@@ -95,10 +101,10 @@ export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void})
               <img className="old-beast" alt={name} src={monsterUrl(name)}/>}
           </div>
         </div>
-        {clip && !still && <InkEffects clip={clip} style={style}/>}
-        {clip?.event.damage !== undefined && <b className={`damage ${retaliating ? "taken" : ""}`}
+        {!still && <InkEffects weather="arena" clip={clip} charge={fx.chargeWarning} style={style}/>}
+        {clip?.event.damage !== undefined && <b key={key} className={`damage ${retaliating ? "taken" : ""}`}
           data-testid={retaliating ? "player-damage" : "enemy-damage"}>−{clip.event.damage}</b>}
-        {clip?.event.skillName && <div className="cast-banner" data-testid="skill-cast">{clip.event.skillName}</div>}
+        {clip?.event.skillName && <div key={"banner-"+key} className="cast-banner" data-testid="skill-cast">{clip.event.skillName}</div>}
       </div>
       {fx.chargeWarning && <span className="warning" role="status" data-testid="charge-warning">蓄勢 · 即將反擊</span>}
       {retreat && <div className="proclamation retreat-banner" data-testid="retreat-banner">
@@ -108,16 +114,16 @@ export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void})
         <small>第 {state.stage} 階</small><b>{boss ? "妖王伏誅" : "勝"}</b>
       </div>}
       <div className="stage-caption">
-        {won ? `${name}已落敗` : <><Sword size={15}/>{enemy.attack}<Shield size={15}/>{enemy.defense}<i/>{enemy.title}</>}
+        {resolving ? name : won ? `${name}已落敗` : <><Sword size={15}/>{enemy.attack}<Shield size={15}/>{enemy.defense}<i/>{enemy.title}</>}
       </div>
     </section>
     <section className="folio battle-folio"><div className="folio-core">
       <div className="folio-head">
-        <div><small className="eyebrow">{won ? "歷練收穫" : state.battle ? state.autoBattle ? "自動迎戰中" : "已暫停迎戰" : "山門歷練"}</small>
-          <h1>{won ? `通過第 ${stage} 階` : name}</h1></div>
+        <div><small className="eyebrow">{resolving ? "迎戰中" : won ? "歷練收穫" : state.battle ? state.autoBattle ? "自動迎戰中" : "已暫停迎戰" : "山門歷練"}</small>
+          <h1>{won && !resolving ? `通過第 ${stage} 階` : name}</h1></div>
         <button className="text-link" onClick={openBook}><BookOpen size={16}/>圖鑑</button>
       </div>
-      {won && reward ? <div className="rewards" role="status" data-testid="reward-panel">
+      {resolving ? <p className="story">{clip?.event.skillName ?? "最後一擊"}</p> : won && reward ? <div className="rewards" role="status" data-testid="reward-panel">
         <span>修為 <b>+{number(reward.cultivation)}</b></span><span><ItemIcon name="靈石"/>靈石 <b>+{number(reward.stones)}</b></span>
         {reward.itemName && <button className="drop-link" onClick={() => go("inventory", [...state.inventory].reverse().find(item => item.name === reward.itemName)?.id)} data-testid="drop-banner">
           <ItemIcon name={reward.itemName}/>{reward.itemRarity} · {reward.itemName}<ChevronRight size={16}/>
@@ -142,10 +148,10 @@ export function Battle({ctx, openBook}: {ctx: WorldProps; openBook: () => void})
           <button className={state.autoBattle ? "outline" : "primary"} onClick={() => act({type:"battle.toggle"})}
             data-testid="button-toggle-autobattle">{state.autoBattle ? "暫停迎戰" : "繼續迎戰"}</button>
         </div> :
-        <button className="primary" data-testid="button-start-battle" onClick={() => act({type:"battle.start"})}>
+        <button className="primary" data-testid="button-start-battle" disabled={resolving} onClick={() => act({type:"battle.start"})}>
           {won ? "挑戰下一階" : "開始迎戰"}</button>}
       <p className="footnote" data-testid={fx.nextEnemyIn ? "next-enemy" : undefined}>
-        {fx.nextEnemyIn ? `${fx.nextEnemyIn} 秒後迎戰 · ${preview.name}` :
+        {resolving ? null : fx.nextEnemyIn ? `${fx.nextEnemyIn} 秒後迎戰 · ${preview.name}` :
          isManual ? "普攻與反擊已暫停，仍可手動施展絕招。" :
          state.battle ? state.log.find(log => log.kind === "battle")?.text :
          won ? "收穫已放入行囊。" : "自動連戰可隨時暫停，進度會保留。"}

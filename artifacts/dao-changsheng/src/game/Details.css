@@ -213,3 +213,44 @@
   .game-ui .battle-actions button { font-size:13px; }
   .game-ui .battle-actions { margin-top:10px; }
 }
+
+/* Preferences never modify the saved character or the combat clock. */
+.performance { width:100%; }
+.speed-label, .speed-choice { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.speed-label { margin:12px 0 9px; font-weight:700; }
+.speed-label small { color:var(--mute); font-weight:500; }
+.game-ui .speed-choice button {
+  flex:1 1 0; border:1px solid var(--line); color:#405553; border-radius:5px; line-height:1.18;
+  padding:8px 3px; font-weight:700; flex-direction:column; gap:4px;
+}
+.speed-choice small { font: 500 13px/1.2 var(--song); }
+.game-ui .speed-choice button[aria-pressed=true] { background:var(--pine); color:#fff2cd; border-color:var(--pine); }
+.game-ui .performance>p { font-size:14px; }
+.frame-gauge:not([hidden]) {
+  z-index:48; position:fixed; left:calc(9px + var(--safe-l)); top:calc(var(--top) + var(--bar,45px) + 2px);
+  font:600 12px/1.4 system-ui,sans-serif; color:#c9f7db; background:#062022da; padding:3px 6px;
+  pointer-events:none; border-radius:3px; font-variant-numeric:tabular-nums;
+}
+[data-view="battle"] .frame-gauge:not([hidden]) { top:calc(4px + var(--bar) + var(--top)); }
+
+/* The gate lives beside free exploration, including while the path cools down. */
+.roam-folio .story { min-height:0; line-height:1.55; }
+.roam-folio .guide { margin:6px 0 12px; min-height:32px; padding-block:5px; }
+.game-ui .sky-gate {
+  width:100%; justify-content:space-between; padding:10px 15px; min-height:59px; margin-top:12px;
+  border-radius:5px; border:1px solid #997240; outline:1px solid #edcf8e8c; outline-offset:-5px;
+  background:linear-gradient(95deg,#071e39 5%,#052f46b5 49%,#081d3500 70%,#061d3abe 94%),
+    url("/star/dragon.webp") 52% 21% / 100% auto;
+  color:#fff0cc; text-shadow:0 1px 4px #091a2a; font-weight:700; font-size:18px; letter-spacing:.12em;
+}
+.game-ui .sky-gate small { font-size:13px; display:inline-block; margin-left:10px; color:#d1eced; letter-spacing:0; }
+.game-ui .sky-gate b { font-size:15px; color:#ffe5a5; }
+@media (max-width:679px), (orientation:portrait) {
+  .game-shell[data-view="adventure"] { --stage:max(255px,min(56dvh,calc(100dvh - var(--dock) - var(--bot) - 323px))); }
+  .roam-folio .folio-head { margin-bottom:6px; }
+  .roam-folio .story { margin:4px 0; }
+}
+.game-shell[data-view="crossing"] { padding:0; overscroll-behavior:none; background:#102b35; }
+.game-shell[data-view="crossing"] .frame-gauge:not([hidden]) {
+  left:auto; top:calc(var(--top) + 64px); right:calc(10px + var(--safe-r));
+}

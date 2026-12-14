@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { battleClips, freshEvents, type Clip } from "./motion";
+import { battleClips, freshEvents, heldMeters, withImpactValues, type Clip, type TimedClip } from "./motion";
 import type { GameState } from "./types";
 
 const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -31,39 +31,46 @@ export function useMotion() {
 
 /** A short performance queue, independent from simulation time and save state.
  * At a shared engine tick the hero connects first, then the beast counters. */
-export function useBattleMotion(state: GameState, still: boolean) {
-  const [clip, setClip] = useState<Clip | null>(null);
-  const cursor = useRef(state.log[0]?.id);
-  const queue = useRef<Clip[]>([]);
-  const timer = useRef<number | undefined>(undefined);
-  const cancel = useCallback(() => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-    queue.current = [];
-  }, []);
-  useEffect(() => cancel, [cancel]);
+export function useBattleMotion(state: GameState, still: boolean, techniqueReady: boolean,
+  onImpact: (clip: Clip) => void) {
+  const [sequence, setSequence] = useState<TimedClip[]>([]);
+  const [landed, setLanded] = useState<string>();
+  const previous = useRef(state);
+  const impact = useRef(onImpact);
+  const clip = sequence[0] ?? null;
+  useLayoutEffect(() => { impact.current = onImpact; });
   useLayoutEffect(() => {
-    const entries = freshEvents(state, cursor.current, Date.now());
-    cursor.current = state.log[0]?.id;
-    if (still || entries.some(e => /^(妖王現身|遭遇敵人)：/.test(e.text))) {
-      cancel();
-      setClip(null);
+    const before = previous.current;
+    previous.current = state;
+    const entries = freshEvents(state, before.log[0]?.id, Date.now());
+    const reset = still || before.createdAt !== state.createdAt ||
+      entries.some(e => /^(妖王現身|遭遇敵人)：/.test(e.text));
+    const clips = still ? [] : battleClips(state, entries, techniqueReady);
+    if (reset) {
+      setSequence(clips);
+      setLanded(undefined);
+    } else if (clips.length) {
+      const added = withImpactValues(before, state, clips);
+      // Preserve the active animation, discard stale backlogs after a long gap.
+      setSequence(list => list.length ? [list[0], ...[...list.slice(1), ...added].slice(-4)] : added);
     }
-    if (still) return;
-    const pending = battleClips(state, entries);
-    if (!pending.length) return;
-    queue.current = [...queue.current, ...pending].slice(-4);
-    const play = () => {
-      const next = queue.current.shift();
-      setClip(next ?? null);
-      timer.current = next ? window.setTimeout(play, next.duration) : undefined;
+  }, [state, still, techniqueReady]);
+  useLayoutEffect(() => {
+    if (!clip || still) return;
+    const hit = window.setTimeout(() => {
+      setLanded(clip.event.id);
+      impact.current(clip);
+    }, clip.contact);
+    const end = window.setTimeout(() => setSequence(q => q.slice(1)), clip.duration);
+    return () => {
+      window.clearTimeout(hit);
+      window.clearTimeout(end);
     };
-    if (timer.current === undefined) play();
-  }, [state, still, cancel]);
-  return clip;
+  }, [clip, still]);
+  return { clip, meters: heldMeters(sequence, landed) };
 }
 
-export type Cue = "tap" | "open" | "pet" | "equip" | "strike" | "spell" | "counter" | "finish" | "ascend" | "explore";
+export type Cue = "tap" | "open" | "pet" | "equip" | "strike" | "spell" | "counter" | "finish" | "ascend" | "explore" | "spark" | "guard" | "burn";
 
 /** Original pentatonic plucked notes. Free all voices after their decay.
  * AudioContext is created only after a player gesture and stays optional. */
@@ -125,6 +132,15 @@ function instrument(context: AudioContext) {
       rush(cue === "counter" ? 560 : 2600, 180, .24);
       note(cue === "counter" ? 72 : 98, 0, .34, .32, 2.65);
       if (cue === "spell") note(880, .07, 1.1, .105, .75);
+      return;
+    }
+    if (cue === "spark" || cue === "guard" || cue === "burn") {
+      if (cue === "burn") { rush(840,140,.15); note(147,0,.22,.12,.7); }
+      else {
+        note(880,0,.28,.09);
+        note(cue==="guard" ? 1760 : 1174.66,.055,.42,.064);
+        if (cue==="guard") note(1318.51,.14,.61,.09);
+      }
       return;
     }
     const melody = {

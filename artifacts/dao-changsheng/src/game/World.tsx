@@ -6,11 +6,12 @@ import { deriveCompanionPresentation } from "./companionPresentation";
 import { deriveCultivationPresentation } from "./cultivationPresentation";
 import { MAX_REALM_INDEX, getBreakthroughRequirement, getRealmName } from "./engine";
 import { duration, Meter, number } from "./GameControls";
+import { totalMedals, courses } from "./starChart";
 import { InkEffects } from "./InkEffects";
 import type { Cue } from "./feedback";
 import type { GameAction, GameState, GameView } from "./types";
 
-export type Sheet = "records" | "journey" | "restore" | "travel" | "beasts" | null;
+export type Sheet = "records" | "journey" | "restore" | "travel" | "beasts" | "crossing" | null;
 export interface WorldProps {
   state: GameState;
   now: number;
@@ -116,6 +117,7 @@ export function Adventure({ctx}: {ctx: WorldProps}) {
   const place = fx.latest?.title ?? "山門小徑";
   const meeting = fx.latest?.category === "enemy";
   const scene = destinations[place] ?? "forest";
+  const medals = totalMedals(state.starBook);
   return <>
     <section className="stage roaming" data-testid="adventure-scene" data-event={place} aria-label={place}>
       <Backdrop art={scene}/>
@@ -128,21 +130,25 @@ export function Adventure({ctx}: {ctx: WorldProps}) {
       {fx.latest?.rewardLabel && !meeting && <div className="stage-caption reward" key={fx.eventId}>
         {place === "林間靈果" && <ItemIcon name="靈果"/>}{fx.latest.rewardLabel}</div>}
     </section>
-    <section className="folio"><div className="folio-core">
+    <section className="folio roam-folio"><div className="folio-core">
       <div className="folio-head">
         <div><small className="eyebrow">山海遊歷 · {fx.latest?.categoryLabel ?? "啟程"}</small><h1>{place}</h1></div>
         <button className="text-link" onClick={() => open("travel")}>遊記<ChevronRight size={16}/></button>
       </div>
       <p className="story" data-testid="adventure-result" role="status">{state.adventure.lastResult}</p>
       {fx.blockedByBattle ? <p className="guide"><TriangleAlert size={16}/>先完成眼前的戰鬥，才能再出發。</p>
-        : <p className="guide">{fx.cooldownRemainingSec ? "山路漸平，可在等待中繼續修行。" : "可能尋得靈果、靈石、修為，也可能遇敵。"}</p>}
+        : <p className="guide">{fx.cooldownRemainingSec ? "山路漸平，可在等待中繼續修行。" : "每 30 秒可探索一次，途中可能遇敵。"}</p>}
       {fx.blockedByBattle ? <button className="primary" onClick={() => go("battle")}>前往迎戰</button> :
         <button className="primary filling" onClick={() => act({type:"adventure.explore"})}
           disabled={!fx.canExplore} data-testid="button-explore">
           {!fx.canExplore && <i style={{width: `${fx.cooldownElapsedPct}%`}}/>}
           <span>{fx.canExplore ? fx.latest ? "繼續遊歷" : "出發探索" : `再等 ${fx.cooldownRemainingSec} 秒`}</span>
         </button>}
-      <div className="footnote">每次探索後，歇息 30 秒。</div>
+      <button className="sky-gate" type="button" onClick={() => {ctx.play("open");open("crossing");}}
+        data-testid="button-star-flight">
+        <span>御劍星渡<small>{medals ? `星印 ${medals} / ${courses.length*3}` : "穿雲集星"}</small></span>
+        <b>啟程</b>
+      </button>
     </div></section>
   </>;
 }

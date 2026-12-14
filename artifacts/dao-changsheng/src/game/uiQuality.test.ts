@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { combatStyles, poseFrames } from "./motion";
+import { courses } from "./starChart";
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 const css = ["GameUI.css","Scenes.css","Details.css"].map(read).join("\n").replace(/\s+/g, " ");
@@ -65,4 +67,30 @@ test("P7.2 white-screen guard: async SDK, loading fallback, external art files",
   const extractor = readFileSync(new URL("../../scripts/extract-art.mjs", import.meta.url), "utf8");
   assert.ok(extractor.includes("public/art"));
   assert.ok(art.includes("art/${key}"));
+});
+
+function webp(file: string) {
+  const data = readFileSync(new URL(`../../public/${file}.webp`, import.meta.url));
+  assert.equal(data.toString("ascii", 0, 4), "RIFF", file);
+  assert.equal(data.readUInt32LE(4) + 8, data.length, file);
+  assert.equal(data.toString("ascii", 8, 12), "WEBP", file);
+  return data;
+}
+
+test("each school ships a transparent grid of square technique cells", () => {
+  for (const school of Object.values(combatStyles)) {
+    const data = webp(`ink/${school}-skill`);
+    assert.equal(data.toString("ascii", 12, 16), "VP8X");
+    assert.ok(data[20] & 0x10, school + " needs an alpha channel");
+    const width = data.readUIntLE(24,3) + 1;
+    const height = data.readUIntLE(27,3) + 1;
+    assert.equal(width % 4, 0);
+    assert.equal(height, width / 4 * (poseFrames.technique.length / 4));
+  }
+});
+
+test("flight loads its stage art on demand and ships every required atlas", () => {
+  const scenes = courses.map(c=>c.scene);
+  for (const id of ["rider","tokens","arli","islands","star-title", ...scenes]) webp("star/" + id);
+  assert.match(read("GameUI.tsx"), /lazy\(\(\) => import\("\.\/StarFlight"\)\)/);
 });

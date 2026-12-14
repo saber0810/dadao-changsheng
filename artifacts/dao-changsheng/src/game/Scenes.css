@@ -165,7 +165,15 @@
   width:111%; aspect-ratio:1; height:auto; background-size:400% 200%; background-repeat:no-repeat;
 }
 .home-actor .combatant {position:relative;}
-[data-style="sword"] .hero-frame[data-pose="attack"][data-frame="6"] {clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 38%,10% 38%,10% 24%,0 24%);}
+.combat-cast { contain:layout style; }
+.combat-cast [data-pose="idle"], .roaming .hero-frame, .wardrobe .hero-frame {
+  transform-origin:50% 97%; animation:composure 3.35s ease-in-out infinite;
+}
+[data-move="ready"] .away-actor .combatant { animation:prowl 2.45s ease-in-out infinite; }
+[data-move="ready"][data-charge] .away-actor .combatant { animation:coil .87s cubic-bezier(.12,.64,.3,1) both; }
+@keyframes composure { 0%,100% {transform:translateY(0);} 52% {transform:translateY(-.72%);} }
+@keyframes prowl { 0%,100% {transform:translateY(0);} 52% {transform:translate(-.9%,-1.1%);} }
+@keyframes coil { 0% {transform:translateX(0);} 75%,100% {transform:translate(4%,1%);} }
 
 .beast-frame { display:block; width:100%; height:100%; background-size:200% 200%; background-repeat:no-repeat; }
 .boss .away-actor { width:min(52%,52cqh); left:74%; filter:drop-shadow(0 0 8px #ffaf4688); }
@@ -174,7 +182,8 @@
 [data-spawn] .away-actor { animation:land .49s ease-out both; }
 [data-move="strike"] .home-actor .combatant, [data-move="skill"] .home-actor .combatant { animation:advance var(--length) both; }
 [data-style="spell"] :is([data-move="strike"],[data-move="skill"]) .home-actor .combatant { animation-name:channel; }
-[data-style="body"] :is([data-move="strike"],[data-move="skill"]) .home-actor .combatant { animation-name:close-in; }
+[data-style="body"] :is([data-move="strike"],[data-move="skill"]) .home-actor .combatant { animation-name:close-in; --reach:54%; }
+[data-style="body"] [data-move="skill"] .home-actor .combatant { --reach:40%; }
 :is([data-move="strike"],[data-move="skill"]) .away-actor .beast-frame { animation:beast-hit var(--length) step-end both; }
 :is([data-move="strike"],[data-move="skill"]) .away-actor .combatant { animation:recoil calc(var(--length) - var(--contact)) var(--contact) ease-out both; }
 [data-move="counter"] .away-actor .combatant { animation:pounce var(--length) both; }
@@ -236,8 +245,12 @@
   .warning { top:calc(12% + var(--bar) + var(--top) + 66px); right:16%; font-size:16px; }
 }
 @keyframes land { from { opacity:0; transform:translate(16%,-7%); } 64% {transform:translate(-1%,1%);} to {opacity:1;transform:none;} }
-@keyframes advance { 0%,100% {transform:none;} 23% {transform:translateX(-6%);} 46%,55% {transform:translateX(35%);} 72% {transform:translateX(15%);} }
-@keyframes close-in { 0%,100% {transform:none;} 20% {transform:translateX(-8%);} 47%,57% {transform:translateX(54%);} }
+@keyframes advance {
+  0%,100% {transform:none;} 23% {transform:translate(-6%,.7%); animation-timing-function:cubic-bezier(.5,0,.56,1);}
+  39% {transform:translate(9%,-1.4%);} 47%,54% {transform:translateX(38%);}
+  70% {transform:translate(20%,.55%);} 88% {transform:translateX(3%);}
+}
+@keyframes close-in { 0%,100% {transform:none;} 20% {transform:translateX(-8%);} 47%,57% {transform:translateX(var(--reach));} }
 @keyframes channel { 0%,100% {transform:none;} 35% {transform:translate(-4%,-3%);} 53% {transform:translateX(9%);} }
 @keyframes beast-hit { 0%,79% {background-position:0 0;} 47% {background-position:100% 100%;} }
 @keyframes beast-chase { 0% {background-position:100% 0;} 19%,57% {background-position:0 100%;} 67% {background-position:100% 0;} 93% {background-position:0 0;} }

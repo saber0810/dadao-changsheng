@@ -135,6 +135,7 @@ function GameApp() {
   );
 
   const lastTickMonoRef = useRef<number | null>(null);
+  const hostPaused = useRef(false);
   const settle = useCallback((): GameState | null => {
     const current = gameRef.current;
     if (!current) return null;
@@ -149,6 +150,25 @@ function GameApp() {
     }
     return advanceGame(current, mono - last, now);
   }, []);
+
+  // Flush the settled snapshot back into memory as well as storage. A
+  // visibilitychange may be followed by pagehide on the same suspension.
+  // A null foreground clock forces even a short absence down the offline
+  // path so that hidden enemies cannot land attacks while we are away.
+  const suspend = useCallback(() => {
+    if (!gameRef.current || lastTickMonoRef.current === null) return;
+    const paused = settle();
+    if (!paused) return;
+    lastTickMonoRef.current = null;
+    gameRef.current = paused;
+    persist(paused, "immediate");
+  }, [persist, settle]);
+
+  const resume = useCallback(() => {
+    if (hostPaused.current || document.hidden || lastTickMonoRef.current !== null) return;
+    const next = settle();
+    if (next) commit(next);
+  }, [commit, settle]);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,12 +212,13 @@ function GameApp() {
         );
         cloud = readCloudSave(sdk);
         sdk.host.onPause(() => {
-          const current = gameRef.current;
-          if (current) persist(settle() ?? current, "immediate");
+          hostPaused.current = true;
+          suspend();
+          window.dispatchEvent(new Event("dao-pause"));
         });
         sdk.host.onResume(() => {
-          const next = settle();
-          if (next) commit(next);
+          hostPaused.current = false;
+          resume();
         });
       }
       const restored = chooseNewerSave(local, cloud);
@@ -255,7 +276,7 @@ function GameApp() {
       sdk?.host.ready();
     })();
     return () => { cancelled = true; };
-  }, [commit, persist, settle]);
+  }, [commit, persist, resume, suspend]);
 
   useEffect(() => {
     if (!ready || !state) return;
@@ -265,31 +286,23 @@ function GameApp() {
   useEffect(() => {
     if (!ready) return;
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || hostPaused.current) return;
       const next = settle();
       if (next) commit(next);
     }, 1_000);
-    const flush = () => {
-      // Best effort only: the async cloud write may not finish before
-      // unload, so the synchronous local save above is the guarantee.
-      const current = gameRef.current;
-      if (current) persist(settle() ?? current, "immediate");
-    };
-    const onVisible = () => {
-      if (document.hidden) { flush(); return; }
-      const next = settle();
-      if (next) commit(next);
-    };
+    const onVisible = () => { if (document.hidden) suspend(); else resume(); };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pagehide", flush);
-    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("beforeunload", suspend);
+    window.addEventListener("pageshow", resume);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pagehide", flush);
-      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("beforeunload", suspend);
+      window.removeEventListener("pageshow", resume);
     };
-  }, [commit, persist, ready, settle]);
+  }, [commit, ready, resume, settle, suspend]);
 
   const onCreate = useCallback(
     (name: string, path: CultivationPath) => {
@@ -314,9 +327,14 @@ function GameApp() {
       const upToDate = settle() ?? current;
       const next = applyAction(upToDate, action, now);
       commit(next);
-      // Breakthrough is a checkpoint: sync to cloud immediately instead
-      // of waiting for the routine throttle interval.
-      if (next.realmIndex > upToDate.realmIndex) persist(next, "immediate");
+      // Sync milestones immediately, ahead of the routine throttle interval.
+      if (next.realmIndex > upToDate.realmIndex || action.type === "star.finish") {
+        persist(next, "immediate");
+      }
+      if (action.type === "star.finish") {
+        return {stones:next.stones-upToDate.stones, cultivation:Math.round(next.cultivation-upToDate.cultivation)};
+      }
+      return undefined;
     },
     [commit, persist, settle],
   );

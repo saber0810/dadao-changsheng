@@ -1,5 +1,5 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { creatureFor, frameAt, itemIcons, poseFrames, type Pose } from "./motion";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { creatureFor, itemIcons, timelineFor, type Pose } from "./motion";
 import type { FoxReaction } from "./companionPresentation";
 
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -13,49 +13,63 @@ export function monsterUrl(name: string) {
 export type School = "sword" | "body" | "spell";
 const sheet = (style: School) => ink(style === "spell" ? "mage-forms" : style + "-forms");
 
-export function preloadPoses(school: School) {
-  const images = [ink("stances"), sheet(school)].map(url => {
-    const image = new Image();
-    image.decoding = "async";
-    image.src = url;
-    return image;
-  });
-  return () => { images.length = 0; };
-}
+const techniqueSheet = (school: School) => ink(school + "-skill");
 
-export function HeroSprite({ school = "sword", pose = "idle", duration = 3350, delay = 0, still = false }: {
-  school?: School; pose?: Pose; duration?: number; delay?: number; still?: boolean;
-}) {
-  const [frame, setFrame] = useState(delay ? 0 : 1);
+/** Decode once upon entering combat. A slow or unavailable special atlas can
+ * fall back to the basic pose for a full cast, never switching mid-motion. */
+export function usePreparedPoses(school: School, still: boolean) {
+  const [ready, setReady] = useState<School | null>(null);
   useEffect(() => {
     if (still) return;
-    const frames = poseFrames[pose];
-    const start = performance.now() + delay;
-    let timer: number;
-    function advance() {
-      const elapsed = performance.now() - start;
-      if (elapsed < 0) {
-        timer = window.setTimeout(advance, -elapsed);
-        return;
-      }
-      const fraction = elapsed / duration;
-      const t = pose === "idle" ? fraction % 1 : Math.min(1, fraction);
-      const index = frameAt(pose, t);
-      setFrame(index);
-      if (pose !== "idle" && index === frames.length) return;
-      timer = window.setTimeout(advance, Math.max(8, ((frames[index] ?? 1) - t) * duration));
-    }
-    advance();
-    return () => window.clearTimeout(timer);
-  }, [pose, duration, delay, still]);
-  const active = !still && frame > 0;
-  const form = active && (pose === "attack" || pose === "cast");
-  const index = !active ? 0 : form ? frame - 1 :
-    pose === "idle" ? [0, 0, 1, 2, 3, 1, 0, 0][frame-1] :
-    pose === "hurt" ? [4, 4, 5, 0][frame-1] : [6, 7, 6, 0][frame-1];
-  const url = form ? sheet(school) : ink("stances");
-  return <span role="img" aria-label="修行者" className="hero-frame" data-pose={pose} data-frame={frame}
-    style={{backgroundImage: "url(" + url + ")", backgroundPosition: (index % 4) * 100 / 3 + "% " + Math.floor(index / 4) * 100 + "%"}}/>;
+    let active = true;
+    const special = techniqueSheet(school);
+    const images = [ink("stances"), sheet(school), special].map(url => {
+      const image = new Image();
+      image.decoding = "async";
+      image.src = url;
+      void image.decode?.().then(() => {
+        if (active && url === special) setReady(school);
+      }).catch(() => { /* Keep basic poses available if a sheet failed. */ });
+      return image;
+    });
+    return () => { active = false; images.length = 0; };
+  }, [school, still]);
+  return ready === school;
+}
+
+const frames: Record<Pose, number[]> = {
+  idle: [0, 0, 1, 2, 3, 2, 1, 0], attack: [0,1,2,3,4,5,6,7], cast: [0,1,2,3,4,5,6,7],
+  technique: [0,1,2,3,4,5,6,7,8,9,10,11],
+  hurt: [4,4,5,0], victory: [6,7,6,0],
+};
+
+/** Timing is authored against contact, independent of simulation and React.
+ * The browser samples the atlas at the display's presentation clock. */
+export function HeroSprite({ school = "sword", pose = "idle", duration = 3350, delay = 0, still = false, eventId }: {
+  school?: School; pose?: Pose; duration?: number; delay?: number; still?: boolean; eventId?: string;
+}) {
+  const node = useRef<HTMLSpanElement>(null);
+  const technique = !still && pose === "technique";
+  const form = !still && (pose === "attack" || pose === "cast");
+  const url = technique ? techniqueSheet(school) : form ? sheet(school) : ink("stances");
+  useLayoutEffect(() => {
+    const el = node.current;
+    if (still || !el?.animate) return;
+    const keys = timelineFor(pose,school).map((offset, i) => {
+      const index = frames[pose][i];
+      // The tip in the neighbouring cell slightly crosses the original trim.
+      const clipPath = school === "sword" && form && index === 5 ?
+        "polygon(0 0,100% 0,100% 100%,0 100%,0 38%,10% 38%,10% 24%,0 24%)" : "none";
+      return {offset, easing:"step-end", clipPath,
+        backgroundPosition:(index%4)*100/3+"% "+Math.floor(index/4)*(technique ? 50 : 100)+"%"};
+    });
+    const track = el.animate([...keys, {...keys[keys.length-1], offset:1}], {
+      duration, delay, iterations:pose==="idle" ? Infinity : 1, fill:"forwards",
+    });
+    return () => track.cancel();
+  }, [pose, school, duration, delay, still, form, technique, eventId]);
+  return <span ref={node} role="img" aria-label="修行者" className="hero-frame" data-pose={pose}
+    style={{backgroundImage: "url(" + url + ")", backgroundSize:technique ? "400% 300%" : undefined}}/>;
 }
 
 export const foxUrl = (level: number, reaction?: FoxReaction) =>
